@@ -35,7 +35,8 @@
 #switch-cable-status{min-height:20px;font-size:13px}
 #switch-cable-results th,#switch-cable-results td{padding:7px 5px;font-size:13px}
 #switch-cable-results[hidden]{display:none}
-.switch-cable-pair-color{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:11px;white-space:nowrap}
+#switch-cable-results td:first-child{white-space:nowrap}
+.switch-cable-pair-color{display:inline-flex;vertical-align:middle;margin-left:8px}
 .switch-cable-pair-orange{--pair-color:#ed7d12}
 .switch-cable-pair-green{--pair-color:#239447}
 .switch-cable-pair-blue{--pair-color:#237cdb}

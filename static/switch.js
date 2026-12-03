@@ -258,7 +258,9 @@
           wires.className = "switch-cable-wires";
           wires.setAttribute("aria-hidden", "true");
           wires.append(document.createElement("i"), document.createElement("i"));
-          label.append(wires, color[1]);
+          label.setAttribute("role", "img");
+          label.setAttribute("aria-label", color[1] + " пара");
+          label.appendChild(wires);
           name.appendChild(label);
         }
         row.appendChild(name);
