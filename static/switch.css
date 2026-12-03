@@ -35,4 +35,12 @@
 #switch-cable-status{min-height:20px;font-size:13px}
 #switch-cable-results th,#switch-cable-results td{padding:7px 5px;font-size:13px}
 #switch-cable-results[hidden]{display:none}
+.switch-cable-pair-color{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:11px;white-space:nowrap}
+.switch-cable-pair-orange{--pair-color:#ed7d12}
+.switch-cable-pair-green{--pair-color:#239447}
+.switch-cable-pair-blue{--pair-color:#237cdb}
+.switch-cable-pair-brown{--pair-color:#87502c}
+.switch-cable-wires{display:flex;flex-direction:column;gap:3px;flex:none;width:30px}
+.switch-cable-wires i{display:block;height:6px;border:1px solid #596575;border-radius:4px;background:var(--pair-color)}
+.switch-cable-wires i:first-child{background:repeating-linear-gradient(120deg,#fff 0 5px,var(--pair-color) 5px 9px)}
 @media(max-width:720px){.switch-panel{padding:10px}.switch-legend{flex-wrap:nowrap;justify-content:space-between;gap:4px;font-size:11px}.switch-legend span{gap:3px;white-space:nowrap}.switch-swatch{width:9px;height:9px;flex:none}.switch-ports{grid-template-columns:repeat(auto-fill,minmax(26px,1fr));gap:3px}}

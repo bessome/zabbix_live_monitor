@@ -238,9 +238,31 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || data.detail || "Тест не выполнен");
       const fragment = document.createDocumentFragment();
+      // Local MDI pairs, with conductor colors for T568B termination.
+      const pairColors = {
+        "Pair-A": ["orange", "Оранжевая", "1–2"],
+        "Pair-B": ["green", "Зелёная", "3–6"],
+        "Pair-C": ["blue", "Синяя", "4–5"],
+        "Pair-D": ["brown", "Коричневая", "7–8"]
+      };
       for (const pair of data.pairs) {
         const row = document.createElement("tr");
-        for (const value of [pair.pair, pair.status, pair.length, pair.error]) {
+        const name = document.createElement("td");
+        name.textContent = pair.pair;
+        const color = pairColors[pair.pair];
+        if (color) {
+          const label = document.createElement("span");
+          label.className = "switch-cable-pair-color switch-cable-pair-" + color[0];
+          label.title = "T568B · контакты " + color[2];
+          const wires = document.createElement("span");
+          wires.className = "switch-cable-wires";
+          wires.setAttribute("aria-hidden", "true");
+          wires.append(document.createElement("i"), document.createElement("i"));
+          label.append(wires, color[1]);
+          name.appendChild(label);
+        }
+        row.appendChild(name);
+        for (const value of [pair.status, pair.length, pair.error]) {
           const cell = document.createElement("td");
           cell.textContent = value;
           row.appendChild(cell);
