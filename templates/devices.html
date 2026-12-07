@@ -23,18 +23,20 @@
   <div class="topology-toolbar">
     <h2 id="topology-title">EDFA Tallinn</h2>
     <div class="topology-view-controls">
-    <div class="topology-zoom" role="group" aria-label="Масштаб схемы">
-      <button type="button" id="topology-zoom-out" aria-label="Уменьшить масштаб">−</button>
-      <button type="button" id="topology-fit">По ширине</button>
-      <button type="button" id="topology-zoom-in" aria-label="Увеличить масштаб">+</button>
-    </div>
-    <button type="button" id="topology-fullscreen" aria-controls="topology-stage">Развернуть схему</button>
+      <div class="topology-zoom" role="group" aria-label="Масштаб схемы">
+        <button type="button" id="topology-zoom-out" aria-label="Уменьшить масштаб">−</button>
+        <button type="button" id="topology-fit">По ширине</button>
+        <button type="button" id="topology-zoom-in" aria-label="Увеличить масштаб">+</button>
+      </div>
+      <button type="button" id="topology-fullscreen" aria-controls="topology-stage">Развернуть схему</button>
+      {% if current_user.role == 'admin' %}
+      <button type="button" id="topology-edit" disabled>Редактировать схему</button>
+      {% endif %}
     </div>
   </div>
   {% if current_user.role == 'admin' %}
   <div id="topology-editor" class="topology-editor" data-coordinate-limit="{{ layout_coordinate_limit }}" data-route-point-limit="{{ route_point_limit }}">
     <input id="topology-layout-csrf" type="hidden" value="{{ csrf_token }}">
-    <button type="button" id="topology-edit" disabled>Редактировать схему</button>
     <button type="button" id="topology-save" hidden>Сохранить расположение</button>
     <button type="button" id="topology-cancel" hidden>Отмена</button>
     <button type="button" id="topology-reset-route" hidden>Сбросить маршрут линии</button>
@@ -721,8 +723,7 @@ let timer;
 search.addEventListener("input", () => {
   if (view === "topology") {
     saveSearch();
-    const message = topology.search(search.value);
-    if (message) status.textContent = message;
+    status.textContent = topology.search(search.value);
     return;
   }
   currentPage = 1;

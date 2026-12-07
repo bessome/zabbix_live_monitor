@@ -67,7 +67,7 @@ function createEdfaTopology(section, {columns, updateRowSummary, deviceLink, fav
   let scale = 1;
   let zoomMode = "auto";
   let graphKey;
-  let status = "";
+  let topologyError = "";
   let selectedId = null;
   const isPassive = type => type === "optical_splitter" || type === "optical_tap";
 
@@ -1304,13 +1304,7 @@ function createEdfaTopology(section, {columns, updateRowSummary, deviceLink, fav
     };
     for (const node of data.nodes) updateCard(cards.get(node.id), node.device);
     for (const device of data.unplaced) updateCard(cards.get("zabbix:" + device.id), device);
-    const amplifiers = data.nodes.filter(node => node.type === "edfa");
-    const passiveCount = data.nodes.filter(node => isPassive(node.type)).length;
-    status = "EDFA на схеме: " + amplifiers.length + " · Связано с Zabbix: "
-      + amplifiers.filter(node => node.device).length
-      + (passiveCount ? " · Сплиттеры и ответвители: " + passiveCount : "")
-      + (data.unplaced.length ? " · Вне схемы: " + data.unplaced.length : "")
-      + (data.error ? " · " + data.error : "");
+    topologyError = data.error || "";
     if (zoomMode !== "manual" && !draftPositions) fit();
   }
 
@@ -1325,7 +1319,7 @@ function createEdfaTopology(section, {columns, updateRowSummary, deviceLink, fav
       if (match) matches.push(card);
     }
     if (reveal && matches.length) matches[0].scrollIntoView({block: "nearest", inline: "nearest"});
-    return query && status ? "Совпадений: " + matches.length + " · " + status : status;
+    return [query ? "Совпадений: " + matches.length : "", topologyError].filter(Boolean).join(" · ");
   }
   return {section, render, search};
 }

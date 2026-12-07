@@ -46,7 +46,9 @@ html[data-theme="dark"] #edfa-topology {
 }
 .topology-zoom { display: flex; gap: 5px; }
 .topology-zoom button,
-#topology-fullscreen { padding: 5px 10px; }
+#topology-fullscreen,
+#topology-edit { padding: 5px 10px; }
+#device-list[data-category="EDFA"] #status:empty { display: none; }
 .topology-editor {
   display: flex;
   flex-wrap: wrap;
