@@ -13,3 +13,4 @@ compose*.yaml
 Caddyfile
 Caddyfile.cert
 certs
+edfa-tallinn-layout.json

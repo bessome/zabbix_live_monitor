@@ -19,3 +19,4 @@ certs/
 dist/
 build/
 /outputs/
+/edfa-tallinn-layout.json

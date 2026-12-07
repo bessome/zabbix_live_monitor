@@ -413,13 +413,23 @@ class AppTests(unittest.TestCase):
         token = self.token("/devices/EDFA")
         positions = {"koorti18_edfa2": {"x": 180, "y": 260},
                      "tartu32_input_tap": {"x": 890, "y": 1040}}
+        snapshot = {"layout": positions, "edge_routes": {"e021": [{"x": 340, "y": 80}]},
+                    "ports": {"rotations": {"tartu32_edfa1_splitter": 90}, "outputs": {}},
+                    "edge_styles": {"e021": "curved"}}
+        layout_file = Path(self.temp.name) / "edfa-layout.json"
         with (patch("edfa_topology.LAYOUT_KEY", "test_edfa_topology_layout"),
               patch("edfa_topology.ROUTES_KEY", "test_edfa_topology_routes"),
               patch("edfa_topology.PORTS_KEY", "test_edfa_topology_ports"),
               patch("edfa_topology.EDGE_STYLES_KEY", "test_edfa_topology_edge_styles"),
+              patch("edfa_topology.DEFAULT_LAYOUT_PATH", layout_file),
               patch("routes_devices.host_rows", return_value=[])):
+            automatic = self.client.get(graph_path).json()
+            self.assertTrue(automatic["nodes"])
+            self.assertEqual(automatic["layout"], {})
+            self.assertEqual(automatic["edge_routes"], {})
+            self.assertEqual(automatic["edge_styles"], {})
+            layout_file.write_text(json.dumps(snapshot), encoding="utf-8")
             before = self.client.get(graph_path).json()
-            snapshot = json.loads((self.config.ROOT / "edfa-tallinn-layout.json").read_text(encoding="utf-8"))
             self.assertEqual({key: before[key] for key in snapshot}, snapshot)
             form = {"csrf_token": token, "positions": json.dumps(positions)}
             self.assertEqual(self.client.post(layout_path, data={"positions": "{}"}).status_code, 400)
