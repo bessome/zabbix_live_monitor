@@ -12,6 +12,7 @@ LAYOUT_KEY = "edfa_topology_layout"
 ROUTES_KEY = "edfa_topology_edge_routes"
 PORTS_KEY = "edfa_topology_ports"
 EDGE_STYLES_KEY = "edfa_topology_edge_styles"
+DEFAULT_LAYOUT_PATH = ROOT / "edfa-tallinn-layout.json"
 LAYOUT_COORDINATE_LIMIT = 12000
 ROUTE_POINT_LIMIT = 24
 
@@ -27,6 +28,10 @@ def load_layout(topology):
         rows = con.execute("SELECT key,value FROM settings WHERE key IN (?,?,?,?)",
                            (LAYOUT_KEY, ROUTES_KEY, PORTS_KEY, EDGE_STYLES_KEY))
         stored = {row["key"]: json.loads(row["value"]) for row in rows}
+    if not stored and DEFAULT_LAYOUT_PATH.is_file():
+        snapshot = json.loads(DEFAULT_LAYOUT_PATH.read_text(encoding="utf-8-sig"))
+        stored = {LAYOUT_KEY: snapshot["layout"], ROUTES_KEY: snapshot["edge_routes"],
+                  PORTS_KEY: snapshot["ports"], EDGE_STYLES_KEY: snapshot["edge_styles"]}
     ports = stored.get(PORTS_KEY, {"rotations": {}, "outputs": {}})
     try:
         validate_ports(ports, topology)

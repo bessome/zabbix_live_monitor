@@ -1,0 +1,325 @@
+{
+  "edge_routes": {
+    "e001": [
+      {
+        "x": 170,
+        "y": 465
+      }
+    ],
+    "e013": [
+      {
+        "x": 1610,
+        "y": 615
+      }
+    ],
+    "e021": [
+      {
+        "x": 1030,
+        "y": 785
+      }
+    ],
+    "e022": [
+      {
+        "x": 110,
+        "y": 940
+      },
+      {
+        "x": 1035,
+        "y": 945
+      }
+    ],
+    "e032": [
+      {
+        "x": 1635,
+        "y": 180
+      }
+    ],
+    "e039": [
+      {
+        "x": 75,
+        "y": 235
+      }
+    ],
+    "e047": [
+      {
+        "x": 705,
+        "y": 250
+      }
+    ]
+  },
+  "edge_styles": {
+    "e001": "straight",
+    "e002": "curved",
+    "e003": "curved",
+    "e004": "curved",
+    "e005": "curved",
+    "e007": "straight",
+    "e008": "straight",
+    "e009": "straight",
+    "e010": "straight",
+    "e011": "curved",
+    "e013": "straight",
+    "e016": "straight",
+    "e017": "curved",
+    "e020": "straight",
+    "e021": "straight",
+    "e022": "straight",
+    "e027": "straight",
+    "e032": "straight",
+    "e035": "curved",
+    "e036": "curved",
+    "e037": "curved",
+    "e039": "straight",
+    "e047": "straight",
+    "e051": "straight",
+    "e052": "curved",
+    "e056": "straight",
+    "e060": "straight"
+  },
+  "layout": {
+    "endla55": {
+      "x": 880,
+      "y": 360
+    },
+    "junction_a": {
+      "x": 1145,
+      "y": 140
+    },
+    "junction_b": {
+      "x": 1375,
+      "y": 575
+    },
+    "kari1_edfa1": {
+      "x": 540,
+      "y": 520
+    },
+    "kari1_edfa1_splitter": {
+      "x": 700,
+      "y": 535
+    },
+    "kari1_edfa2": {
+      "x": 540,
+      "y": 620
+    },
+    "kari1_edfa3": {
+      "x": 885,
+      "y": 615
+    },
+    "kari1_edfa4": {
+      "x": 885,
+      "y": 535
+    },
+    "kari1_input_splitter": {
+      "x": 385,
+      "y": 585
+    },
+    "koidu89": {
+      "x": 875,
+      "y": 275
+    },
+    "koorti18_edfa1": {
+      "x": 230,
+      "y": 425
+    },
+    "koorti18_edfa1_splitter": {
+      "x": 390,
+      "y": 440
+    },
+    "koorti18_edfa2": {
+      "x": 230,
+      "y": 340
+    },
+    "koorti18_edfa2_branch_splitter": {
+      "x": 695,
+      "y": 225
+    },
+    "koorti18_edfa2_splitter": {
+      "x": 390,
+      "y": 355
+    },
+    "koorti18_edfa3": {
+      "x": 230,
+      "y": 250
+    },
+    "koorti18_edfa3_splitter": {
+      "x": 530,
+      "y": 300
+    },
+    "koorti18_edfa4": {
+      "x": 230,
+      "y": 165
+    },
+    "koorti18_edfa4_splitter": {
+      "x": 400,
+      "y": 155
+    },
+    "koorti18_edfa5": {
+      "x": 230,
+      "y": 75
+    },
+    "koorti18_edfa5_splitter": {
+      "x": 405,
+      "y": 90
+    },
+    "koorti18_edfa6": {
+      "x": 80,
+      "y": 1230
+    },
+    "koorti18_ot1": {
+      "x": 0,
+      "y": 570
+    },
+    "koorti18_ot1_splitter": {
+      "x": 40,
+      "y": 210
+    },
+    "koorti18_ot2": {
+      "x": 0,
+      "y": 765
+    },
+    "koorti18_ot3": {
+      "x": 0,
+      "y": 1050
+    },
+    "koorti18_ot3_first_tap": {
+      "x": 95,
+      "y": 1165
+    },
+    "koorti18_ot3_second_tap": {
+      "x": 200,
+      "y": 1165
+    },
+    "loosaha1": {
+      "x": 1375,
+      "y": 695
+    },
+    "maardu2_edfa1": {
+      "x": 1145,
+      "y": 370
+    },
+    "maardu2_edfa2": {
+      "x": 1150,
+      "y": 470
+    },
+    "maardu2_edfa3": {
+      "x": 1145,
+      "y": 275
+    },
+    "maardu2_edfa3_splitter": {
+      "x": 1385,
+      "y": 460
+    },
+    "mahtra9": {
+      "x": 500,
+      "y": 1240
+    },
+    "majaka56": {
+      "x": 915,
+      "y": 1210
+    },
+    "nelgi31": {
+      "x": 1190,
+      "y": 0
+    },
+    "oismae78_edfa1": {
+      "x": 705,
+      "y": 1050
+    },
+    "oismae78_edfa2": {
+      "x": 930,
+      "y": 1050
+    },
+    "pae49": {
+      "x": 550,
+      "y": 410
+    },
+    "parnu48a": {
+      "x": 875,
+      "y": 190
+    },
+    "parnu67a": {
+      "x": 320,
+      "y": 955
+    },
+    "parnu67a_tap": {
+      "x": 335,
+      "y": 1065
+    },
+    "seebi36": {
+      "x": 670,
+      "y": 955
+    },
+    "sopruse220_edfa1": {
+      "x": 540,
+      "y": 710
+    },
+    "sopruse220_edfa2": {
+      "x": 785,
+      "y": 710
+    },
+    "sopruse220_input_splitter": {
+      "x": 390,
+      "y": 780
+    },
+    "suurtuki8": {
+      "x": 885,
+      "y": 445
+    },
+    "tartu32_edfa1": {
+      "x": 1075,
+      "y": 745
+    },
+    "tartu32_edfa1_splitter": {
+      "x": 1255,
+      "y": 810
+    },
+    "tartu32_edfa2": {
+      "x": 1080,
+      "y": 850
+    },
+    "tartu32_edfa3": {
+      "x": 1385,
+      "y": 850
+    },
+    "tartu32_input_tap": {
+      "x": 15,
+      "y": 870
+    },
+    "umera6_edfa1": {
+      "x": 1180,
+      "y": 1115
+    },
+    "umera6_edfa2": {
+      "x": 1180,
+      "y": 1030
+    },
+    "vilde92": {
+      "x": 710,
+      "y": 0
+    },
+    "vilde92_tap": {
+      "x": 725,
+      "y": 80
+    }
+  },
+  "ports": {
+    "mirrors": {
+      "junction_b": 3,
+      "koorti18_ot3_second_tap": 2,
+      "parnu67a_tap": 3,
+      "tartu32_input_tap": 1,
+      "vilde92_tap": 3
+    },
+    "outputs": {
+      "e036": 4,
+      "e037": 2
+    },
+    "rotations": {
+      "maardu2_edfa3_splitter": 180,
+      "parnu67a_tap": 180,
+      "tartu32_edfa1_splitter": 90,
+      "tartu32_input_tap": 90,
+      "vilde92_tap": 180
+    }
+  }
+}

@@ -419,6 +419,8 @@ class AppTests(unittest.TestCase):
               patch("edfa_topology.EDGE_STYLES_KEY", "test_edfa_topology_edge_styles"),
               patch("routes_devices.host_rows", return_value=[])):
             before = self.client.get(graph_path).json()
+            snapshot = json.loads((self.config.ROOT / "edfa-tallinn-layout.json").read_text(encoding="utf-8"))
+            self.assertEqual({key: before[key] for key in snapshot}, snapshot)
             form = {"csrf_token": token, "positions": json.dumps(positions)}
             self.assertEqual(self.client.post(layout_path, data={"positions": "{}"}).status_code, 400)
             for invalid in [{"unknown": {"x": 0, "y": 0}},
@@ -427,6 +429,11 @@ class AppTests(unittest.TestCase):
                 result = self.client.post(layout_path, data={**form, "positions": json.dumps(invalid)})
                 self.assertEqual(result.status_code, 422)
             self.assertEqual(self.client.post(layout_path, data=form).json(), {"layout": positions})
+            saved = self.client.get(graph_path).json()
+            self.assertEqual(saved["layout"], positions)
+            self.assertEqual(saved["edge_routes"], {})
+            self.assertEqual(saved["ports"], {"rotations": {}, "outputs": {}})
+            self.assertEqual(saved["edge_styles"], {})
             routes = {"e021": [{"x": 340, "y": 80}, {"x": 460, "y": 120}]}
             edited = {**form, "edge_routes": json.dumps(routes)}
             self.assertEqual(self.client.post(layout_path, data=edited).json(),

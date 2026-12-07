@@ -23,7 +23,7 @@ COPY main.py app_config.py app_storage.py app_web.py zabbix_service.py \
 COPY templates ./templates
 COPY static ./static
 COPY data ./data
-COPY edfa_topology.py edfa-tallinn.json ./
+COPY edfa_topology.py edfa-tallinn.json edfa-tallinn-layout.json ./
 
 USER monitor
 EXPOSE 8000
