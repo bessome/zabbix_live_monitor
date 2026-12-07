@@ -1117,7 +1117,8 @@ class AppTests(unittest.TestCase):
             self.assertTrue(self.client.post(favorite_path, data={
                 "csrf_token": token, "action": "add"}).json()["favorite"])
             detail = self.client.get("/devices/Modems/900042")
-            self.assertIn(expected, detail.text)
+            self.assertIn(f'<h1>{expected}<span id="modem-restarts-daily"', detail.text)
+            self.assertIn('<dt>Адрес</dt><dd><a href="http://192.0.2.42"', detail.text)
             self.assertEqual(self.client.get("/favorites").text.count(expected), 2)
             self.client.post(favorite_path, data={"csrf_token": token, "action": "remove"})
             other_category = self.zabbix.host_rows("VOIP")
