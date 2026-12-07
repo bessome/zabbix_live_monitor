@@ -1,6 +1,7 @@
 """Device lists, live monitors and modem history routes."""
 import asyncio
 import ipaddress
+import json
 import math
 import time
 from decimal import Decimal, InvalidOperation
@@ -15,6 +16,8 @@ from app_storage import (cmts_for, cmts_list, favorite_devices_for, favorite_ids
                          snmp_write_community_for)
 from app_web import checked_form, render, require_user
 from cable_test import CableTestBusy, run_cable_test
+from edfa_topology import (LAYOUT_COORDINATE_LIMIT, ROUTE_POINT_LIMIT, load_layout, load_topology,
+                           match_devices, save_layout)
 from mac_vendors import lookup_macs
 from modem_reboot import RebootBusy, logged_reboot, reboot_modem, reboot_via_cmts
 from modem_status import status_for as modem_status_for
@@ -173,6 +176,8 @@ def devices(request: Request, category: str):
     mode, ids = category_filter(category)
     return render(request, "devices.html", category=category,
                    mode=mode, configured=bool(ids),
+                   layout_coordinate_limit=LAYOUT_COORDINATE_LIMIT,
+                   route_point_limit=ROUTE_POINT_LIMIT,
                    cmts=cmts_list() if category == "Modems" else [])
 
 
@@ -208,12 +213,99 @@ async def set_favorite(request: Request, category: str, host_id: str):
     return JSONResponse({"favorite": True}, headers={"Cache-Control": "no-store"})
 
 
+async def edfa_topology_response(user):
+    try:
+        topology = await asyncio.to_thread(load_topology)
+    except (OSError, ValueError):
+        return JSONResponse({"error": "Не удалось загрузить схему EDFA."}, status_code=503)
+    rows = []
+    levels = {}
+    error = None
+    try:
+        rows = await asyncio.to_thread(host_rows, "EDFA")
+        if rows:
+            levels = await asyncio.to_thread(edfa_levels, [row["id"] for row in rows])
+    except RuntimeError as exc:
+        error = str(exc)
+    favorite_ids = favorite_ids_for(user["id"])
+    rows = [
+        {**row, "display_name": device_display_name(row.get("name"), row.get("address")),
+         "edfa_levels": levels.get(row["id"]), "favorite": row["id"] in favorite_ids}
+        for row in rows
+    ]
+    matches = match_devices(topology["nodes"], rows)
+    linked_ids = {row["id"] for row in matches.values()}
+    layout, edge_routes, ports, edge_styles = load_layout(topology)
+    return {
+        "title": topology["title"], "description": topology["description"],
+        "roots": topology["roots"],
+        "layout": layout, "edge_routes": edge_routes, "ports": ports, "edge_styles": edge_styles,
+        "nodes": [{"id": node["id"], "type": node["type"], "label": node["label"],
+                   "placement": node.get("placement"), "outputs": node.get("outputs"),
+                   **({"address_label": node["site"] + (f" - {node['number']}" if node.get("number") is not None else "")}
+                      if node["type"] == "edfa" else {}),
+                   **({"left_input": node["left_input"], "output_side": node["output_side"]}
+                      if node["type"] == "tv_switch" else {}),
+                   "device": matches.get(node["id"])} for node in topology["nodes"]],
+        "edges": [{"id": edge["id"], "source": edge["source"], "target": edge["target"],
+                   "source_branch": edge.get("source_branch"),
+                   **({"target_port": edge["target_port"]} if "target_port" in edge else {})}
+                  for edge in topology["edges"]],
+        "unplaced": [row for row in rows if row["id"] not in linked_ids],
+        "error": error, "updated_at": int(time.time()),
+    }
+
+
+@router.post("/api/devices/EDFA/topology-layout")
+async def update_edfa_topology_layout(request: Request):
+    user = require_user(request, api=True)
+    if user["role"] != "admin":
+        raise HTTPException(403)
+    form = await checked_form(request)
+    raw = form.get("positions")
+    raw_routes = form.get("edge_routes")
+    raw_ports = form.get("ports")
+    raw_styles = form.get("edge_styles")
+    if (not isinstance(raw, str) or len(raw) > 32768
+            or any(value is not None and (not isinstance(value, str) or len(value) > limit)
+                   for value, limit in ((raw_routes, 65536), (raw_ports, 16384), (raw_styles, 8192)))):
+        raise HTTPException(422, "Некорректный формат расположения.")
+    try:
+        positions = json.loads(raw)
+        edge_routes = json.loads(raw_routes) if raw_routes is not None else None
+        ports = json.loads(raw_ports) if raw_ports is not None else None
+        edge_styles = json.loads(raw_styles) if raw_styles is not None else None
+        if any(raw_value is not None and not isinstance(value, dict)
+               for raw_value, value in ((raw_routes, edge_routes), (raw_ports, ports), (raw_styles, edge_styles))):
+            raise ValueError("Invalid layout data")
+    except ValueError as exc:
+        raise HTTPException(422, "Некорректный формат расположения.") from exc
+    try:
+        topology = await asyncio.to_thread(load_topology)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, "Не удалось загрузить схему EDFA.") from exc
+    try:
+        await asyncio.to_thread(save_layout, positions, edge_routes, ports, edge_styles, topology)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    result = {"layout": positions}
+    if edge_routes is not None:
+        result["edge_routes"] = edge_routes
+    if ports is not None:
+        result["ports"] = ports
+    if edge_styles is not None:
+        result["edge_styles"] = edge_styles
+    return result
+
+
 @router.get("/api/devices/{category}")
 async def devices_api(request: Request, category: str, q: str = "",
                        page: int = 1, per_page: int = 50, view: str = "list",
                        ids: str | None = None, sort_by: str = "name", sort_dir: str = "asc"):
     user = require_user(request, api=True)
     category_filter(category)
+    if category == "EDFA" and view == "topology":
+        return await edfa_topology_response(user)
     allowed_sorts = {"name"}
     if category == "TV_Amplifires":
         allowed_sorts.add("level")

@@ -1,4 +1,8 @@
 {% extends "base.html" %}{% block title %}{{ category }} · Zabbix Live Monitoring{% endblock %}
+{% block page_assets %}{% if category == 'EDFA' %}
+<link rel="stylesheet" href="{{ url_for('static', path='/edfa-topology.css').path }}?v={{ asset_version }}">
+<script src="{{ url_for('static', path='/edfa-topology.js').path }}?v={{ asset_version }}"></script>
+{% endif %}{% endblock %}
 {% block content %}<section class="heading devices-heading{{ ' devices-heading-modems' if category == 'Modems' else '' }}"><div><h1>{{ category }}</h1></div>
 <div class="device-heading-actions">{% if category == 'Modems' %}<button type="button" id="cmts-search-open" class="cmts-search-open">Расширенный поиск</button>{% endif %}<span id="updated" title="Время обновления">—</span></div></section>
 {% if not configured %}<p class="message">Для этого меню пока не задан фильтр. Администратор может выбрать группы или шаблоны в настройках.</p>{% endif %}
@@ -6,13 +10,55 @@
 <div class="device-toolbar">
 <label><span class="toolbar-label-full">Поиск устройства</span><span class="toolbar-label-short">Поиск</span><input id="search" type="search" placeholder="Имя, техническое имя или адрес" autocomplete="off"></label>
 <label id="page-size-label"><span class="toolbar-label-full">Строк на странице</span><span class="toolbar-label-short">Строк</span><select id="page-size"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option><option value="250">250</option></select></label>
-<div class="device-view-options" role="group" aria-label="Вид списка устройств"><button type="button" data-device-view="list" aria-pressed="true">Список</button><button type="button" data-device-view="tree" aria-pressed="false">Дерево</button></div>
+<div class="device-view-options" role="group" aria-label="Вид списка устройств"><button type="button" data-device-view="list" aria-pressed="true">Список</button><button type="button" data-device-view="tree" aria-pressed="false">Дерево</button>{% if category == 'EDFA' %}<button type="button" data-device-view="topology" aria-pressed="false">Схема</button>{% endif %}</div>
 </div>
 <p id="status" aria-live="polite"></p>
 <div class="list-monitor-controls"><span id="list-monitor-status" role="status">Выберите до 5 устройств · Пинг: 1 с · Показатели: 5 с</span><button id="list-monitor-clear" type="button" hidden>Остановить опрос</button><label id="monitored-only-label" class="monitored-only-label" hidden><input id="monitored-only" type="checkbox">Опрашиваемые</label></div>
 <div class="table-wrap"><table class="device-table device-metric-table{{ ' amplifier-table' if category == 'TV_Amplifires' else '' }}"><thead><tr id="device-list-headings"><th class="device-favorite-cell" aria-label="Избранное" title="Избранное">☆</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
 <div id="device-tree" class="device-tree" hidden></div>
+{% if category == 'EDFA' %}
+<section id="edfa-topology" class="device-metric-table" hidden aria-labelledby="topology-title">
+  <div id="topology-stage">
+  <div class="topology-toolbar">
+    <h2 id="topology-title">EDFA Tallinn</h2>
+    <div class="topology-view-controls">
+    <div class="topology-zoom" role="group" aria-label="Масштаб схемы">
+      <button type="button" id="topology-zoom-out" aria-label="Уменьшить масштаб">−</button>
+      <button type="button" id="topology-fit">По ширине</button>
+      <button type="button" id="topology-zoom-in" aria-label="Увеличить масштаб">+</button>
+    </div>
+    <button type="button" id="topology-fullscreen" aria-controls="topology-stage">Развернуть схему</button>
+    </div>
+  </div>
+  {% if current_user.role == 'admin' %}
+  <div id="topology-editor" class="topology-editor" data-coordinate-limit="{{ layout_coordinate_limit }}" data-route-point-limit="{{ route_point_limit }}">
+    <input id="topology-layout-csrf" type="hidden" value="{{ csrf_token }}">
+    <button type="button" id="topology-edit" disabled>Редактировать схему</button>
+    <button type="button" id="topology-save" hidden>Сохранить расположение</button>
+    <button type="button" id="topology-cancel" hidden>Отмена</button>
+    <button type="button" id="topology-reset-route" hidden>Сбросить маршрут линии</button>
+    <button type="button" id="topology-rotate" hidden>Повернуть на 90°</button>
+    <button type="button" id="topology-mirror-horizontal" hidden>Отразить слева направо</button>
+    <button type="button" id="topology-mirror-vertical" hidden>Отразить сверху вниз</button>
+    <span id="topology-edit-status" role="status"></span>
+  </div>
+  {% endif %}
+  <p id="topology-description" class="topology-description"></p>
+  <div id="topology-selection" hidden>
+    <span id="topology-selected-node" role="status"></span>
+    <button type="button" id="topology-clear-selection">Сбросить выделение</button>
+  </div>
+  <div id="topology-viewport" class="topology-viewport" tabindex="0" role="region" aria-label="Направление оптического сигнала слева направо">
+    <div class="topology-frame"><div class="topology-canvas"></div></div>
+  </div>
+  </div>
+  <section id="topology-unplaced" hidden>
+    <h3>EDFA без связи на схеме</h3>
+    <div class="topology-unplaced-list"></div>
+  </section>
+</section>
+{% endif %}
 <div class="pagination" aria-label="Навигация по страницам">
 <button id="first-page" type="button" aria-label="Первая страница">«</button>
 <button id="prev-page" type="button" aria-label="Предыдущая страница">‹</button>
@@ -70,9 +116,18 @@ const tree = document.getElementById("device-tree");
 const viewButtons = document.querySelectorAll("[data-device-view]");
 const viewStorageKey = "zabbix-device-view:" + category;
 const summaryCache = new Map();
+const topology = category === "EDFA" && typeof createEdfaTopology === "function"
+  ? createEdfaTopology(document.getElementById("edfa-topology"), {
+      columns: metricColumns, updateRowSummary, deviceLink, favoriteButton, refresh
+    })
+  : null;
+const allowedViews = topology ? ["list", "tree", "topology"] : ["list", "tree"];
 let view = "list";
 let amplifierSort = "name:asc";
-try { if (localStorage.getItem(viewStorageKey) === "tree") view = "tree"; } catch (_) {}
+try {
+  const savedView = localStorage.getItem(viewStorageKey);
+  if (allowedViews.includes(savedView)) view = savedView;
+} catch (_) {}
 const openGroups = new Set();
 const branchSorts = new Map();
 const displayTime = new Intl.DateTimeFormat("en-GB", {
@@ -94,7 +149,7 @@ try {
     if (typeof saved.query === "string") search.value = saved.query;
     if (["25", "50", "100", "250"].includes(saved.pageSize)) pageSize.value = saved.pageSize;
     if (Number.isSafeInteger(saved.page) && saved.page > 0) currentPage = saved.page;
-    if (["list", "tree"].includes(saved.view)) view = saved.view;
+    if (allowedViews.includes(saved.view)) view = saved.view;
     if (Array.isArray(saved.openGroups)) {
       saved.openGroups.filter(group => typeof group === "string").forEach(group => openGroups.add(group));
     }
@@ -559,10 +614,12 @@ function renderTree(devices) {
   tree.querySelectorAll(".device-tree-group[open]").forEach(group => group.loadSummaries());
 }
 function applyView() {
-  tableWrap.hidden = view === "tree";
+  tableWrap.hidden = view !== "list";
   tree.hidden = view !== "tree";
-  pagination.hidden = view === "tree";
-  document.getElementById("page-size-label").hidden = view === "tree";
+  pagination.hidden = view !== "list";
+  document.getElementById("page-size-label").hidden = view !== "list";
+  document.querySelector("#device-list .list-monitor-controls").hidden = view === "topology";
+  if (topology) topology.section.hidden = view !== "topology";
   viewButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.deviceView === view)));
 }
 async function refresh() {
@@ -575,7 +632,7 @@ async function refresh() {
     params.set("sort_by", by);
     params.set("sort_dir", direction);
   }
-  if (monitoredOnly.checked) {
+  if (monitoredOnly.checked && view !== "topology") {
     params.set("q", "");
     params.set("ids", [...monitoredIds].join(","));
   }
@@ -585,6 +642,12 @@ async function refresh() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Ошибка загрузки");
     if (sequence !== requestSequence) return;
+    if (view === "topology") {
+      topology.render(data);
+      status.textContent = topology.search(search.value);
+      document.getElementById("updated").textContent = displayTime.format(new Date(data.updated_at * 1000));
+      return;
+    }
     if (view === "tree") {
       renderTree(data.devices);
       status.textContent = "Устройств: " + data.total;
@@ -656,15 +719,25 @@ next.addEventListener("click", () => goTo(currentPage + 1));
 last.addEventListener("click", () => goTo(lastPage));
 let timer;
 search.addEventListener("input", () => {
+  if (view === "topology") {
+    saveSearch();
+    const message = topology.search(search.value);
+    if (message) status.textContent = message;
+    return;
+  }
   currentPage = 1;
   saveSearch();
   requestSequence++;
   clearTimeout(timer);
   timer = setTimeout(refresh, 250);
 });
+if (topology) search.addEventListener("keydown", event => {
+  if (view === "topology" && event.key === "Enter") topology.search(search.value, true);
+});
 pageSize.addEventListener("change", () => { currentPage = 1; refresh(); });
 viewButtons.forEach(button => button.addEventListener("click", () => {
-  if (view === button.dataset.deviceView) return;
+  if (view === button.dataset.deviceView || !allowedViews.includes(button.dataset.deviceView)) return;
+  clearTimeout(timer);
   view = button.dataset.deviceView;
   amplifierSort = "name:asc";
   branchSorts.clear();

@@ -5,6 +5,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from decimal import Decimal, InvalidOperation
 from urllib import error, request as urlrequest
 
@@ -27,7 +28,7 @@ _olt_live_cache = {}
 _OLT_ITEM_MARKERS = ("ONU OPT RX", "OLT Status interface", "ONU Optical RX",
                      "ONU Opitcal RX Level")
 _cache_lock = threading.Lock()
-_search_letters = str.maketrans({"ä": "a", "ö": "o", "õ": "o", "ü": "u"})
+_search_latin_marks = re.compile(r"([a-z])[\u0300-\u036f]+")
 _list_us_level = re.compile(r"^Upstream channel\s+US(\d*)\s+Level$", re.I)
 _list_ds_level = re.compile(r"^Downstream channel(?:\s+(\d+)\s+\S+MHz)?\s+Level$", re.I)
 _list_ds_snr = re.compile(r"^Downstream channel(?:\s+(\d+)\s+\S+MHz)?\s+SNR$", re.I)
@@ -42,7 +43,8 @@ def category_filter(category):
 
 
 def normalize_device_search(value):
-    folded = value.casefold().translate(_search_letters)
+    decomposed = unicodedata.normalize("NFD", value.casefold())
+    folded = unicodedata.normalize("NFC", _search_latin_marks.sub(r"\1", decomposed))
     return " ".join(part for part in re.split(r"[-_\s]+", folded) if part)
 
 
@@ -241,7 +243,7 @@ def modem_list_levels(host_ids, *, include_raw=False, metric=None):
 
 
 def edfa_levels(host_ids):
-    """Latest enabled numeric EDFA items; keep source precision for the UI."""
+    """Keep the last recorded numeric reading even if the enabled item is unsupported."""
     def state_for(kind, number):
         if kind == "output":
             return "critical" if number <= 20 else "warning" if number < Decimal("22.7") else "normal"

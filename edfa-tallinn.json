@@ -1,0 +1,1189 @@
+{
+  "format": "edfa-network",
+  "schema_version": "1.0",
+  "title": "EDFA Tallinn",
+  "directed": true,
+  "description": "Логическая схема прохождения сигнала. Связь может проходить через не показанные здесь пассивные элементы; она не означает отдельный прямой кабель.",
+  "source": {
+    "kind": "screenshot_and_user_clarification",
+    "image": "codex-clipboard-36755104-e2d2-4418-bf38-a17ab2ece5d4.png",
+    "validation": "visual_interpretation",
+    "clarification": "На Koorti 18 находятся три Optical transceiver и EDFA №1–6.",
+    "splitter_image": "codex-clipboard-e093e5f0-33b4-47be-a84d-b419e85b58c2.png"
+  },
+  "roots": [
+    "koorti18_ot1",
+    "koorti18_ot2",
+    "koorti18_ot3"
+  ],
+  "notes": [
+    "Узлы A и B обозначают TV Switch A и TV Switch B. Стороны входов и направление выхода перенесены с чертежа.",
+    "source_branch upper/lower означает верхнюю/нижнюю ветвь на исходном изображении, а не номер физического порта.",
+    "Координаты, физические порты, потери, длины и модели оборудования не определены.",
+    "Номера усилителей локальны для адреса. Узлы имеют уникальные стабильные id.",
+    "Соединения прочитаны по изображению; отдельная проверка исходного CAD не выполнялась.",
+    "Сплиттеры и проходные ответвители выделены по символам и трассировке связей. Номера портов, коэффициенты деления и модели не определены.",
+    "Выходы сплиттеров перечислены сверху вниз по видимым линиям чертежа. null обозначает свободный выход."
+  ],
+  "nodes": [
+    {
+      "id": "koorti18_ot1",
+      "type": "optical_transceiver",
+      "label": "Koorti 18 — Optical transceiver №1",
+      "site": "Koorti 18",
+      "number": 1,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "koorti18_ot2",
+      "type": "optical_transceiver",
+      "label": "Koorti 18 — Optical transceiver №2",
+      "site": "Koorti 18",
+      "number": 2,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "koorti18_ot3",
+      "type": "optical_transceiver",
+      "label": "Koorti 18 — Optical transceiver №3",
+      "site": "Koorti 18",
+      "number": 3,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "koorti18_edfa1",
+      "type": "edfa",
+      "label": "Koorti 18 — EDFA №1",
+      "site": "Koorti 18",
+      "number": 1,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "koorti18_edfa2",
+      "type": "edfa",
+      "label": "Koorti 18 — EDFA №2",
+      "site": "Koorti 18",
+      "number": 2,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "koorti18_edfa3",
+      "type": "edfa",
+      "label": "Koorti 18 — EDFA №3",
+      "site": "Koorti 18",
+      "number": 3,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "koorti18_edfa4",
+      "type": "edfa",
+      "label": "Koorti 18 — EDFA №4",
+      "site": "Koorti 18",
+      "number": 4,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "koorti18_edfa5",
+      "type": "edfa",
+      "label": "Koorti 18 — EDFA №5",
+      "site": "Koorti 18",
+      "number": 5,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "koorti18_edfa6",
+      "type": "edfa",
+      "label": "Koorti 18 — EDFA №6",
+      "site": "Koorti 18",
+      "number": 6,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "pae49",
+      "type": "edfa",
+      "label": "Pae 49",
+      "site": "Pae 49",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "parnu48a",
+      "type": "edfa",
+      "label": "Pärnu mnt 48a",
+      "site": "Pärnu mnt 48a",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "koidu89",
+      "type": "edfa",
+      "label": "Koidu 89",
+      "site": "Koidu 89",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "endla55",
+      "type": "edfa",
+      "label": "Endla 55",
+      "site": "Endla 55",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "vilde92",
+      "type": "edfa",
+      "label": "Vilde 92",
+      "site": "Vilde 92",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "nelgi31",
+      "type": "edfa",
+      "label": "Nelgi 31",
+      "site": "Nelgi 31",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "kari1_edfa1",
+      "type": "edfa",
+      "label": "Kari 1 — EDFA №1",
+      "site": "Kari 1",
+      "number": 1,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "kari1_edfa2",
+      "type": "edfa",
+      "label": "Kari 1 — EDFA №2",
+      "site": "Kari 1",
+      "number": 2,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "kari1_edfa3",
+      "type": "edfa",
+      "label": "Kari 1 — EDFA №3",
+      "site": "Kari 1",
+      "number": 3,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "kari1_edfa4",
+      "type": "edfa",
+      "label": "Kari 1 — EDFA №4",
+      "site": "Kari 1",
+      "number": 4,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "suurtuki8",
+      "type": "edfa",
+      "label": "Suurtüki 8",
+      "site": "Suurtüki 8",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "sopruse220_edfa1",
+      "type": "edfa",
+      "label": "Sõpruse 220 — EDFA №1",
+      "site": "Sõpruse 220",
+      "zabbix_site_aliases": ["Sopsure 220"],
+      "number": 1,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "sopruse220_edfa2",
+      "type": "edfa",
+      "label": "Sõpruse 220 — EDFA №2",
+      "site": "Sõpruse 220",
+      "number": 2,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "tartu32_edfa1",
+      "type": "edfa",
+      "label": "Tartu mnt 32 — EDFA №1",
+      "site": "Tartu mnt 32",
+      "number": 1,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "tartu32_edfa2",
+      "type": "edfa",
+      "label": "Tartu mnt 32 — EDFA №2",
+      "site": "Tartu mnt 32",
+      "number": 2,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "tartu32_edfa3",
+      "type": "edfa",
+      "label": "Tartu mnt 32 — EDFA №3",
+      "site": "Tartu mnt 32",
+      "number": 3,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "oismae78_edfa1",
+      "type": "edfa",
+      "label": "Õismäe 78 — EDFA №1",
+      "site": "Õismäe 78",
+      "number": 1,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "oismae78_edfa2",
+      "type": "edfa",
+      "label": "Õismäe 78 — EDFA №2",
+      "site": "Õismäe 78",
+      "number": 2,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "mahtra9",
+      "type": "edfa",
+      "label": "Mahtra 9",
+      "site": "Mahtra 9",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "majaka56",
+      "type": "edfa",
+      "label": "Majaka 56",
+      "site": "Majaka 56",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "umera6_edfa1",
+      "type": "edfa",
+      "label": "Ümera 6 — EDFA №1",
+      "site": "Ümera 6",
+      "number": 1,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "umera6_edfa2",
+      "type": "edfa",
+      "label": "Ümera 6 — EDFA №2",
+      "site": "Ümera 6",
+      "number": 2,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "parnu67a",
+      "type": "edfa",
+      "label": "Pärnu mnt 67a",
+      "site": "Pärnu mnt 67a",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "seebi36",
+      "type": "edfa",
+      "label": "Seebi 36",
+      "site": "Seebi 36",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "maardu2_edfa1",
+      "type": "edfa",
+      "label": "Maardu Avar 2 — EDFA №1",
+      "site": "Maardu Avar 2",
+      "number": 1,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "maardu2_edfa2",
+      "type": "edfa",
+      "label": "Maardu Avar 2 — EDFA №2",
+      "site": "Maardu Avar 2",
+      "number": 2,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "maardu2_edfa3",
+      "type": "edfa",
+      "label": "Maardu Avar 2 — EDFA №3",
+      "site": "Maardu Avar 2",
+      "number": 3,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "loosaha1",
+      "type": "edfa",
+      "label": "Loo Saha 1",
+      "site": "Loo Saha 1",
+      "number": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "junction_a",
+      "type": "tv_switch",
+      "label": "TV Switch A",
+      "left_input": "A",
+      "output_side": "bottom",
+      "site": null,
+      "number": null,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "junction_b",
+      "type": "tv_switch",
+      "label": "TV Switch B",
+      "left_input": "B",
+      "output_side": "top",
+      "site": null,
+      "number": null,
+      "evidence": "user_clarification_and_image"
+    },
+    {
+      "id": "koorti18_ot1_splitter",
+      "type": "optical_splitter",
+      "label": "Koorti 18 · Сплиттер OT №1",
+      "site": "Koorti 18",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "koorti18_edfa1",
+        "side": "left",
+        "offset_y": -12
+      },
+      "outputs": [
+        "koorti18_edfa5",
+        "koorti18_edfa4",
+        "koorti18_edfa3",
+        "koorti18_edfa2",
+        "koorti18_edfa1"
+      ]
+    },
+    {
+      "id": "kari1_input_splitter",
+      "type": "optical_splitter",
+      "label": "Kari 1 · Входной сплиттер",
+      "site": "Kari 1",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "kari1_edfa2",
+        "side": "left",
+        "offset_y": 8
+      },
+      "outputs": [
+        "kari1_edfa1",
+        "kari1_edfa2"
+      ]
+    },
+    {
+      "id": "koorti18_edfa1_splitter",
+      "type": "optical_splitter",
+      "label": "Koorti 18 · Сплиттер после EDFA №1",
+      "site": "Koorti 18",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "koorti18_edfa1",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        "pae49"
+      ]
+    },
+    {
+      "id": "koorti18_edfa2_splitter",
+      "type": "optical_splitter",
+      "label": "Koorti 18 · Сплиттер после EDFA №2",
+      "site": "Koorti 18",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "koorti18_edfa2",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        "koorti18_edfa2_branch_splitter",
+        null
+      ]
+    },
+    {
+      "id": "koorti18_edfa3_splitter",
+      "type": "optical_splitter",
+      "label": "Koorti 18 · Сплиттер после EDFA №3",
+      "site": "Koorti 18",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "koorti18_edfa3",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "koorti18_edfa4_splitter",
+      "type": "optical_splitter",
+      "label": "Koorti 18 · Сплиттер после EDFA №4",
+      "site": "Koorti 18",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "koorti18_edfa4",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        "junction_a",
+        null
+      ]
+    },
+    {
+      "id": "koorti18_edfa5_splitter",
+      "type": "optical_splitter",
+      "label": "Koorti 18 · Сплиттер после EDFA №5",
+      "site": "Koorti 18",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "koorti18_edfa5",
+        "side": "right"
+      },
+      "outputs": [
+        "vilde92_tap",
+        "junction_b"
+      ]
+    },
+    {
+      "id": "koorti18_edfa6_splitter",
+      "type": "optical_splitter",
+      "label": "Koorti 18 · Сплиттер после EDFA №6",
+      "site": "Koorti 18",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "koorti18_edfa6",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        "mahtra9"
+      ]
+    },
+    {
+      "id": "koorti18_edfa2_branch_splitter",
+      "type": "optical_splitter",
+      "label": "Сплиттер на ветке к Pärnu 48a, Koidu и Endla",
+      "site": null,
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "parnu48a",
+        "side": "left",
+        "offset_y": 16
+      },
+      "outputs": [
+        "parnu48a",
+        "koidu89",
+        "endla55"
+      ]
+    },
+    {
+      "id": "vilde92_tap",
+      "type": "optical_tap",
+      "label": "Vilde 92 · Ответвитель",
+      "site": "Vilde 92",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "vilde92",
+        "side": "left",
+        "offset_y": 26
+      }
+    },
+    {
+      "id": "kari1_edfa1_splitter",
+      "type": "optical_splitter",
+      "label": "Kari 1 · Сплиттер после EDFA №1",
+      "site": "Kari 1",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "kari1_edfa1",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        "suurtuki8",
+        null
+      ]
+    },
+    {
+      "id": "kari1_edfa2_splitter",
+      "type": "optical_splitter",
+      "label": "Kari 1 · Сплиттер после EDFA №2",
+      "site": "Kari 1",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "kari1_edfa2",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        "kari1_edfa4",
+        "kari1_edfa3"
+      ]
+    },
+    {
+      "id": "sopruse220_input_splitter",
+      "type": "optical_splitter",
+      "label": "Sõpruse 220 · Входной сплиттер",
+      "site": "Sõpruse 220",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "sopruse220_edfa2",
+        "side": "left",
+        "offset_y": -14
+      },
+      "outputs": [
+        "sopruse220_edfa1",
+        "sopruse220_edfa2"
+      ]
+    },
+    {
+      "id": "tartu32_input_tap",
+      "type": "optical_tap",
+      "label": "Tartu mnt 32 · Входной ответвитель",
+      "site": "Tartu mnt 32",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "tartu32_edfa1",
+        "side": "left",
+        "offset_y": -24
+      }
+    },
+    {
+      "id": "tartu32_edfa1_splitter",
+      "type": "optical_splitter",
+      "label": "Tartu mnt 32 · Сплиттер после EDFA №1",
+      "site": "Tartu mnt 32",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "tartu32_edfa1",
+        "side": "right"
+      },
+      "outputs": [
+        "tartu32_edfa3",
+        "tartu32_edfa2"
+      ]
+    },
+    {
+      "id": "koorti18_ot3_first_tap",
+      "type": "optical_tap",
+      "label": "Koorti 18 · Ответвитель к EDFA №6",
+      "site": "Koorti 18",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "koorti18_edfa6",
+        "side": "left",
+        "offset_y": -28,
+        "distance": 74
+      }
+    },
+    {
+      "id": "koorti18_ot3_second_tap",
+      "type": "optical_tap",
+      "label": "Ответвитель к Ümera 6",
+      "site": null,
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "koorti18_ot3_first_tap",
+        "side": "right"
+      }
+    },
+    {
+      "id": "majaka56_input_splitter",
+      "type": "optical_splitter",
+      "label": "Majaka 56 · Входной сплиттер",
+      "site": "Majaka 56",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "majaka56",
+        "side": "left",
+        "offset_y": 14
+      },
+      "outputs": [
+        "majaka56",
+        null
+      ]
+    },
+    {
+      "id": "parnu67a_tap",
+      "type": "optical_tap",
+      "label": "Pärnu mnt 67a · Входной ответвитель",
+      "site": "Pärnu mnt 67a",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "parnu67a",
+        "side": "left",
+        "offset_y": 27
+      }
+    },
+    {
+      "id": "umera6_edfa1_splitter",
+      "type": "optical_splitter",
+      "label": "Ümera 6 · Сплиттер после EDFA №1",
+      "site": "Ümera 6",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "umera6_edfa1",
+        "side": "right"
+      },
+      "outputs": [
+        "umera6_edfa2",
+        "junction_a"
+      ]
+    },
+    {
+      "id": "parnu67a_splitter",
+      "type": "optical_splitter",
+      "label": "Pärnu mnt 67a · Выходной сплиттер",
+      "site": "Pärnu mnt 67a",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "parnu67a",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        "seebi36",
+        null
+      ]
+    },
+    {
+      "id": "maardu2_edfa3_splitter",
+      "type": "optical_splitter",
+      "label": "Maardu Avar 2 · Сплиттер после EDFA №3",
+      "site": "Maardu Avar 2",
+      "number": null,
+      "evidence": "splitter_image_interpretation",
+      "placement": {
+        "anchor": "maardu2_edfa3",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        null,
+        null,
+        null,
+        "junction_b",
+        "maardu2_edfa1",
+        "maardu2_edfa2"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e039",
+      "source": "koorti18_ot1",
+      "target": "koorti18_ot1_splitter",
+      "type": "signal_path",
+      "source_branch": "upper",
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e001",
+      "source": "koorti18_ot1_splitter",
+      "target": "koorti18_edfa1",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e002",
+      "source": "koorti18_ot1_splitter",
+      "target": "koorti18_edfa2",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e003",
+      "source": "koorti18_ot1_splitter",
+      "target": "koorti18_edfa3",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e004",
+      "source": "koorti18_ot1_splitter",
+      "target": "koorti18_edfa4",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e005",
+      "source": "koorti18_ot1_splitter",
+      "target": "koorti18_edfa5",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e041",
+      "source": "koorti18_edfa1",
+      "target": "koorti18_edfa1_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e006",
+      "source": "koorti18_edfa1_splitter",
+      "target": "pae49",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e042",
+      "source": "koorti18_edfa2",
+      "target": "koorti18_edfa2_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e047",
+      "source": "koorti18_edfa2_splitter",
+      "target": "koorti18_edfa2_branch_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e007",
+      "source": "koorti18_edfa2_branch_splitter",
+      "target": "parnu48a",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e008",
+      "source": "koorti18_edfa2_branch_splitter",
+      "target": "koidu89",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e009",
+      "source": "koorti18_edfa2_branch_splitter",
+      "target": "endla55",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e044",
+      "source": "koorti18_edfa4",
+      "target": "koorti18_edfa4_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e010",
+      "source": "koorti18_edfa4_splitter",
+      "target": "junction_a",
+      "target_port": "A",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e045",
+      "source": "koorti18_edfa5",
+      "target": "koorti18_edfa5_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e048",
+      "source": "koorti18_edfa5_splitter",
+      "target": "vilde92_tap",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e011",
+      "source": "vilde92_tap",
+      "target": "vilde92",
+      "type": "signal_path",
+      "source_branch": "upper",
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e012",
+      "source": "vilde92_tap",
+      "target": "nelgi31",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e013",
+      "source": "koorti18_edfa5_splitter",
+      "target": "junction_b",
+      "target_port": "B",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e040",
+      "source": "koorti18_ot1",
+      "target": "kari1_input_splitter",
+      "type": "signal_path",
+      "source_branch": "lower",
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e014",
+      "source": "kari1_input_splitter",
+      "target": "kari1_edfa1",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e015",
+      "source": "kari1_input_splitter",
+      "target": "kari1_edfa2",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e049",
+      "source": "kari1_edfa1",
+      "target": "kari1_edfa1_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e016",
+      "source": "kari1_edfa1_splitter",
+      "target": "suurtuki8",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e050",
+      "source": "kari1_edfa2",
+      "target": "kari1_edfa2_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e017",
+      "source": "kari1_edfa2_splitter",
+      "target": "kari1_edfa3",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e018",
+      "source": "kari1_edfa2_splitter",
+      "target": "kari1_edfa4",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e051",
+      "source": "koorti18_ot2",
+      "target": "sopruse220_input_splitter",
+      "type": "signal_path",
+      "source_branch": "upper",
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e019",
+      "source": "sopruse220_input_splitter",
+      "target": "sopruse220_edfa1",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e020",
+      "source": "sopruse220_input_splitter",
+      "target": "sopruse220_edfa2",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e052",
+      "source": "koorti18_ot2",
+      "target": "tartu32_input_tap",
+      "type": "signal_path",
+      "source_branch": "lower",
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e021",
+      "source": "tartu32_input_tap",
+      "target": "tartu32_edfa1",
+      "type": "signal_path",
+      "source_branch": "lower",
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e022",
+      "source": "tartu32_input_tap",
+      "target": "oismae78_edfa2",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e053",
+      "source": "tartu32_edfa1",
+      "target": "tartu32_edfa1_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e023",
+      "source": "tartu32_edfa1_splitter",
+      "target": "tartu32_edfa2",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e024",
+      "source": "tartu32_edfa1_splitter",
+      "target": "tartu32_edfa3",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e054",
+      "source": "koorti18_ot3",
+      "target": "koorti18_ot3_first_tap",
+      "type": "signal_path",
+      "source_branch": "upper",
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e025",
+      "source": "koorti18_ot3_first_tap",
+      "target": "koorti18_edfa6",
+      "type": "signal_path",
+      "source_branch": "lower",
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e055",
+      "source": "koorti18_ot3_first_tap",
+      "target": "koorti18_ot3_second_tap",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e056",
+      "source": "koorti18_ot3_second_tap",
+      "target": "majaka56_input_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e026",
+      "source": "majaka56_input_splitter",
+      "target": "majaka56",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e027",
+      "source": "koorti18_ot3_second_tap",
+      "target": "umera6_edfa1",
+      "type": "signal_path",
+      "source_branch": "lower",
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e057",
+      "source": "koorti18_ot3",
+      "target": "parnu67a_tap",
+      "type": "signal_path",
+      "source_branch": "lower",
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e028",
+      "source": "parnu67a_tap",
+      "target": "parnu67a",
+      "type": "signal_path",
+      "source_branch": "upper",
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e029",
+      "source": "parnu67a_tap",
+      "target": "oismae78_edfa1",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e046",
+      "source": "koorti18_edfa6",
+      "target": "koorti18_edfa6_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e030",
+      "source": "koorti18_edfa6_splitter",
+      "target": "mahtra9",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e058",
+      "source": "umera6_edfa1",
+      "target": "umera6_edfa1_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e031",
+      "source": "umera6_edfa1_splitter",
+      "target": "umera6_edfa2",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e032",
+      "source": "umera6_edfa1_splitter",
+      "target": "junction_a",
+      "target_port": "B",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e059",
+      "source": "parnu67a",
+      "target": "parnu67a_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e033",
+      "source": "parnu67a_splitter",
+      "target": "seebi36",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e034",
+      "source": "junction_a",
+      "target": "maardu2_edfa3",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e060",
+      "source": "maardu2_edfa3",
+      "target": "maardu2_edfa3_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e035",
+      "source": "maardu2_edfa3_splitter",
+      "target": "maardu2_edfa1",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e036",
+      "source": "maardu2_edfa3_splitter",
+      "target": "maardu2_edfa2",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e037",
+      "source": "maardu2_edfa3_splitter",
+      "target": "junction_b",
+      "target_port": "A",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e038",
+      "source": "junction_b",
+      "target": "loosaha1",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "image_interpretation"
+    },
+    {
+      "id": "e043",
+      "source": "koorti18_edfa3",
+      "target": "koorti18_edfa3_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "splitter_image_interpretation"
+    }
+  ]
+}

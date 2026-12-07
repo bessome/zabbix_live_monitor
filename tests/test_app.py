@@ -1,5 +1,6 @@
 """Smoke tests for authentication, roles, filters, and device API."""
 import os
+import json
 import re
 import sqlite3
 import tempfile
@@ -300,7 +301,14 @@ class AppTests(unittest.TestCase):
     def test_edfa_section_and_basic_card(self):
         self.login()
         self.assertIn('data-category="EDFA"', self.client.get("/settings").text)
-        self.assertEqual(self.client.get("/devices/EDFA").status_code, 200)
+        catalogue = self.client.get("/devices/EDFA")
+        self.assertEqual(catalogue.status_code, 200)
+        self.assertIn('data-device-view="topology"', catalogue.text)
+        self.assertNotIn('data-device-view="topology"', self.client.get("/devices/VOIP").text)
+        for asset, attribute in (("edfa-topology.css", "href"), ("edfa-topology.js", "src")):
+            path = "/static/" + asset
+            self.assertRegex(catalogue.text, rf'{attribute}="{re.escape(path)}\?v=\d+"')
+            self.assertEqual(self.client.get(path).status_code, 200)
         device = {"id": "42", "name": "EDFA 42", "technical_name": "edfa-42",
                   "address": "192.0.2.42"}
         with (patch("routes_devices.host_rows", return_value=[device]),
@@ -314,6 +322,160 @@ class AppTests(unittest.TestCase):
         self.assertIn('class="device-monitor-grid"', page.text)
         self.assertRegex(page.text, r'src="/static/optical\.js\?v=\d+"')
         self.assertNotIn('src="http://', page.text)
+
+    def test_edfa_topology_links_only_unambiguous_hosts_and_keeps_all_edges(self):
+        path = "/api/devices/EDFA?view=topology&q=unknown&per_page=25"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.login()
+        names = ["EDFA 2 - Koorti18", "EDFA 1 - Koorti 18", "EDFA 1 Koorti 18 backup",
+                 "parnu-mnt-48a", "Pae 49a", "EDFA 12 - Koorti 18",
+                 "Tallinn_Sopsure_220_EDFA_1", "Tallinn_O\u0303isma\u0308e_78_EDFA_1",
+                 "Tallinn_Parnu_Mnt_148a_EDFA", "Tallinn_Nelgi_Edfa_Test"]
+        rows = [{"id": str(index), "name": name, "technical_name": "", "address": "192.0.2.1"}
+                for index, name in enumerate(names, 1)]
+        levels = {"1": {"output": {"value": 20.001, "display_value": "20",
+                                   "units": "dBm", "state": "warning"}}}
+        with (patch("routes_devices.host_rows", return_value=rows),
+              patch("routes_devices.edfa_levels", return_value=levels) as readings):
+            response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        readings.assert_called_once_with([row["id"] for row in rows])
+        data = response.json()
+        topology = self.devices.load_topology()
+        nodes = {node["id"]: node for node in data["nodes"]}
+        self.assertEqual(len(nodes), len(topology["nodes"]))
+        self.assertEqual(data["edges"], [{key: edge[key] for key in
+                                          ("id", "source", "target", "source_branch", "target_port") if key in edge}
+                                         for edge in topology["edges"]])
+        for node_id, kind in (("koorti18_edfa2_branch_splitter", "optical_splitter"),
+                              ("tartu32_input_tap", "optical_tap")):
+            self.assertEqual(nodes[node_id]["type"], kind)
+            self.assertIsNone(nodes[node_id]["device"])
+        targets = {edge["target"] for edge in data["edges"]
+                   if edge["source"] == "koorti18_edfa2_branch_splitter"}
+        self.assertEqual(targets, {"parnu48a", "koidu89", "endla55"})
+        self.assertIn({"id": "e043", "source": "koorti18_edfa3", "target": "koorti18_edfa3_splitter", "source_branch": None},
+                      data["edges"])
+        self.assertIn({"id": "e021", "source": "tartu32_input_tap", "target": "tartu32_edfa1", "source_branch": "lower"},
+                      data["edges"])
+        self.assertIn({"id": "e022", "source": "tartu32_input_tap", "target": "oismae78_edfa2", "source_branch": None},
+                      data["edges"])
+        self.assertEqual(nodes["koorti18_edfa3_splitter"]["placement"],
+                         {"anchor": "koorti18_edfa3", "side": "right"})
+        self.assertEqual(nodes["koorti18_edfa3_splitter"]["outputs"], [None, None])
+        for key, label, left, direction in (
+            ("junction_a", "TV Switch A", "A", "bottom"),
+            ("junction_b", "TV Switch B", "B", "top"),
+        ):
+            node = nodes[key]
+            self.assertEqual((node["type"], node["label"], node["left_input"], node["output_side"]),
+                             ("tv_switch", label, left, direction))
+            self.assertCountEqual([edge["target_port"] for edge in data["edges"] if edge["target"] == key],
+                                  ["A", "B"])
+        self.assertEqual(nodes["maardu2_edfa3_splitter"]["outputs"],
+                         [None, None, None, None, "junction_b", "maardu2_edfa1", "maardu2_edfa2"])
+        for node in nodes.values():
+            if node["type"] in ("optical_splitter", "optical_tap"):
+                self.assertIn(node["placement"]["anchor"], nodes)
+            if node["type"] == "optical_splitter":
+                self.assertCountEqual([target for target in node["outputs"] if target],
+                                      [edge["target"] for edge in data["edges"] if edge["source"] == node["id"]])
+        self.assertFalse(any(edge["source"] == "koorti18_edfa3_splitter" for edge in data["edges"]))
+        self.assertEqual(nodes["koorti18_edfa2"]["device"]["edfa_levels"], levels["1"])
+        self.assertEqual(nodes["parnu48a"]["device"]["id"], "4")
+        self.assertEqual(nodes["sopruse220_edfa1"]["device"]["id"], "7")
+        self.assertEqual(nodes["tartu32_edfa1"]["address_label"], "Tartu mnt 32 - 1")
+        self.assertEqual(nodes["parnu48a"]["address_label"], "Pärnu mnt 48a")
+        self.assertEqual(nodes["oismae78_edfa1"]["device"]["id"], "8")
+        self.assertIsNone(nodes["koorti18_edfa1"]["device"])
+        self.assertIsNone(nodes["pae49"]["device"])
+        self.assertIsNone(nodes["nelgi31"]["device"])
+        self.assertCountEqual([row["id"] for row in data["unplaced"]], ["2", "3", "5", "6", "9", "10"])
+        self.assertEqual(self.client.get("/api/devices/VOIP?view=topology").status_code, 422)
+
+        with patch("routes_devices.host_rows", side_effect=RuntimeError("Zabbix unavailable")):
+            unavailable = self.client.get(path).json()
+        self.assertEqual(unavailable["error"], "Zabbix unavailable")
+        self.assertEqual(unavailable["edges"], data["edges"])
+        self.assertTrue(all(node["device"] is None for node in unavailable["nodes"]))
+
+    def test_device_search_folds_latin_diacritics(self):
+        normalize = self.zabbix.normalize_device_search
+        self.assertEqual(normalize("Õ-Ä-Ö-Ü-Š-Ž-é"), "o a o u s z e")
+        self.assertEqual(normalize("O\u0303isma\u0308e"), normalize("Oismae"))
+        self.assertEqual(normalize("Й"), "й")
+
+    def test_edfa_topology_layout_requires_admin_and_preserves_links(self):
+        layout_path = "/api/devices/EDFA/topology-layout"
+        graph_path = "/api/devices/EDFA?view=topology"
+        self.assertEqual(self.client.post(layout_path).status_code, 401)
+        self.login()
+        token = self.token("/devices/EDFA")
+        positions = {"koorti18_edfa2": {"x": 180, "y": 260},
+                     "tartu32_input_tap": {"x": 890, "y": 1040}}
+        with (patch("edfa_topology.LAYOUT_KEY", "test_edfa_topology_layout"),
+              patch("edfa_topology.ROUTES_KEY", "test_edfa_topology_routes"),
+              patch("edfa_topology.PORTS_KEY", "test_edfa_topology_ports"),
+              patch("edfa_topology.EDGE_STYLES_KEY", "test_edfa_topology_edge_styles"),
+              patch("routes_devices.host_rows", return_value=[])):
+            before = self.client.get(graph_path).json()
+            form = {"csrf_token": token, "positions": json.dumps(positions)}
+            self.assertEqual(self.client.post(layout_path, data={"positions": "{}"}).status_code, 400)
+            for invalid in [{"unknown": {"x": 0, "y": 0}},
+                            {"koorti18_edfa2": {"x": -1, "y": 1}},
+                            {"koorti18_edfa2": {"x": 1, "y": True}}]:
+                result = self.client.post(layout_path, data={**form, "positions": json.dumps(invalid)})
+                self.assertEqual(result.status_code, 422)
+            self.assertEqual(self.client.post(layout_path, data=form).json(), {"layout": positions})
+            routes = {"e021": [{"x": 340, "y": 80}, {"x": 460, "y": 120}]}
+            edited = {**form, "edge_routes": json.dumps(routes)}
+            self.assertEqual(self.client.post(layout_path, data=edited).json(),
+                             {"layout": positions, "edge_routes": routes})
+            for invalid in [{"unknown": routes["e021"]}, {"e021": []}, {"e021": [{"x": -1, "y": 80}]}]:
+                result = self.client.post(layout_path, data={**form, "positions": "{}",
+                                           "edge_routes": json.dumps(invalid)})
+                self.assertEqual(result.status_code, 422)
+            with patch("routes_devices.require_user", return_value={"id": 1, "role": "read"}):
+                self.assertEqual(self.client.post(layout_path, data=edited).status_code, 403)
+                after = self.client.get(graph_path).json()
+            self.assertEqual(after["layout"], positions)
+            self.assertEqual(after["edge_routes"], routes)
+            self.assertEqual(after["edges"], before["edges"])
+            self.assertEqual(after["nodes"], before["nodes"])
+            self.client.post(layout_path, data=form)
+            self.assertEqual(self.client.get(graph_path).json()["edge_routes"], routes)
+            ports = {"rotations": {"tartu32_edfa1_splitter": 90, "tartu32_input_tap": 270},
+                     "outputs": {"e023": 0, "e024": 1, "e021": 0, "e022": 1},
+                     "mirrors": {"tartu32_input_tap": 1, "junction_a": 3}}
+            port_edit = {**edited, "ports": json.dumps(ports)}
+            self.assertEqual(self.client.post(layout_path, data=port_edit).json()["ports"], ports)
+            styles = {"e021": "curved", "e022": "straight"}
+            style_edit = {**port_edit, "edge_styles": json.dumps(styles)}
+            self.assertEqual(self.client.post(layout_path, data=style_edit).json()["edge_styles"], styles)
+            for invalid in [
+                {"rotations": {"tartu32_input_tap": 45}, "outputs": {}},
+                {"rotations": {"tartu32_edfa1": 90}, "outputs": {}},
+                {"rotations": {}, "outputs": {"e023": 0}},
+                {"rotations": {}, "outputs": {"e023": 2}},
+                {"rotations": {}, "outputs": {"e001": 0}},
+                {"rotations": {}, "outputs": {}, "mirrors": {"junction_a": 4}},
+                {"rotations": {}, "outputs": {}, "mirrors": {"tartu32_edfa1_splitter": 1}},
+                {"rotations": {}, "outputs": {}, "mirrors": {"junction_b": True}},
+            ]:
+                rejected = self.client.post(layout_path, data={**form, "positions": "{}",
+                                             "ports": json.dumps(invalid)})
+                self.assertEqual(rejected.status_code, 422)
+            for invalid in [{"e021": "unknown"}, {"unknown": "straight"}]:
+                rejected = self.client.post(layout_path, data={**form, "positions": "{}",
+                                             "edge_styles": json.dumps(invalid)})
+                self.assertEqual(rejected.status_code, 422)
+            self.client.post(layout_path, data=form)
+            updated = self.client.get(graph_path).json()
+            self.assertEqual(updated["layout"], positions)
+            self.assertEqual(updated["ports"], ports)
+            self.assertEqual(updated["edge_styles"], styles)
+            self.assertEqual(updated["edge_routes"], routes)
+            self.assertEqual(updated["edges"], before["edges"])
 
     def test_edfa_values_and_history_are_scoped(self):
         path = "/api/devices/EDFA/42/edfa-levels"
@@ -349,18 +511,21 @@ class AppTests(unittest.TestCase):
             return {"itemid": item_id, "hostid": "42", "name": name, "status": "0",
                     "value_type": "0", "units": "dBm", "lastvalue": value,
                     "lastclock": clock, **overrides}
-        items = [item("1", "Optical output level", "19.123456789"),
+        items = [item("1", "Optical output level", "19.123456789", state="1"),
                  item("2", "Optical output level", "17", "90"),
-                 item("3", "Optical input level", "NaN"),
+                 item("3", "Optical input level", "0", "0", state="1"),
                  item("4", "Optical output level", "22", "110", status="1"),
                  item("5", "Optical output level", "23", "120", hostid="99"),
-                 item("6", "Optical input level", "text", "130", value_type="1")]
+                 item("6", "Optical input level", "text", "130", value_type="1"),
+                 item("7", "Optical input level", "NaN", hostid="43")]
         with patch("zabbix_service.zabbix_call", return_value=items) as call:
-            result = edfa_levels(["42"])["42"]
+            levels = edfa_levels(["42", "43"])
+        result = levels["42"]
         self.assertEqual(result["output"]["value"], "19.123456789")
         self.assertEqual(result["output"]["units"], "dBm")
         self.assertIsNone(result["input"]["value"])
         self.assertEqual(result["input"]["id"], "3")
+        self.assertIsNone(levels["43"]["input"]["value"])
         self.assertEqual(call.call_args.args[1]["filter"]["name"],
                          ["Optical output level", "Optical input level"])
 
