@@ -1089,6 +1089,41 @@ class AppTests(unittest.TestCase):
             self.assertEqual(duplicate["total"], 1)
             self.assertEqual(self.client.get(path + "?ids=1,2,3,4,5,6").status_code, 422)
 
+    def test_modem_inventory_mac_is_displayed_after_ip(self):
+        self.login()
+        token = self.token("/favorites")
+        mac = "00:11:22:aa:bb:cc"
+        host = {"hostid": "900042", "host": "modem-inventory-test",
+                "name": "Modem 192.0.2.42 Tallinn", "status": "0",
+                "interfaces": [{"ip": "192.0.2.42", "useip": "1"}],
+                "inventory": {"macaddress_a": mac, "macaddress_b": "00:00:00:00:00:00"}}
+        no_inventory = {**host, "hostid": "900043", "name": "Spare modem", "inventory": []}
+        expected = f"Modem 192.0.2.42 ({mac}) Tallinn"
+        with (patch.object(self.zabbix, "_cache", {}),
+              patch.object(self.zabbix, "category_filter", return_value=("group", ["12"])),
+              patch.object(self.zabbix, "zabbix_call", return_value=[host, no_inventory]) as api,
+              patch.object(self.devices, "modem_list_levels", return_value={}),
+              patch.object(self.devices, "device_descriptions", return_value={})):
+            for view in ("list", "tree"):
+                response = self.client.get("/api/devices/Modems", params={"view": view})
+                self.assertEqual(response.status_code, 200)
+                devices = response.json()["devices"]
+                self.assertEqual([device["display_name"] for device in devices],
+                                 [expected, "Spare modem - 192.0.2.42"])
+                self.assertEqual((devices[0]["name"], devices[0]["address"]),
+                                 (host["name"], "192.0.2.42"))
+            self.assertEqual(api.call_args.args[1]["selectInventory"], ["macaddress_a"])
+            favorite_path = "/api/favorites/Modems/900042"
+            self.assertTrue(self.client.post(favorite_path, data={
+                "csrf_token": token, "action": "add"}).json()["favorite"])
+            detail = self.client.get("/devices/Modems/900042")
+            self.assertIn(expected, detail.text)
+            self.assertEqual(self.client.get("/favorites").text.count(expected), 2)
+            self.client.post(favorite_path, data={"csrf_token": token, "action": "remove"})
+            other_category = self.zabbix.host_rows("VOIP")
+            self.assertNotIn("selectInventory", api.call_args.args[1])
+            self.assertNotIn("mac_address", other_category[0])
+
     def test_device_tree_uses_zabbix_groups_across_all_pages(self):
         self.login()
         host = {"hostid": "1", "host": "voip-1", "name": "Phone 1", "status": "0",

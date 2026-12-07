@@ -81,6 +81,7 @@ def host_rows(category):
         "output": ["hostid", "host", "name", "status"],
         "selectInterfaces": ["ip", "dns", "useip", "main", "available", "type", "port"],
         "selectHostGroups": ["groupid", "name"],
+        **({"selectInventory": ["macaddress_a"]} if category == "Modems" else {}),
         "sortfield": "name", "sortorder": "ASC",
         "groupids" if mode == "group" else "templateids": ids})
     rows = []
@@ -101,14 +102,18 @@ def host_rows(category):
         availability = ("available" if any(i.get("available") == "1" for i in interfaces)
                         else "unavailable" if any(i.get("available") == "2" for i in interfaces)
                         else "unknown")
-        rows.append({"id": host["hostid"], "name": host["name"],
+        row = {"id": host["hostid"], "name": host["name"],
                       "technical_name": host["host"],
                        "address": address,
                        "interface_ip": primary.get("ip") or "",
                        "snmp_address": snmp_address, "snmp_port": snmp_port,
                       "enabled": host["status"] == "0", "availability": availability,
                       "groups": [group["name"] for group in host.get("hostgroups", [])
-                                 if group.get("name")]})
+                                 if group.get("name")]}
+        inventory = host.get("inventory")
+        if category == "Modems" and isinstance(inventory, dict):
+            row["mac_address"] = inventory.get("macaddress_a")
+        rows.append(row)
     with _cache_lock:
         _cache[category] = (time.monotonic(), rows)
     return rows

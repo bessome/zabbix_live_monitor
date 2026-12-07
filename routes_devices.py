@@ -186,6 +186,15 @@ def favorites_page(request: Request):
     user = require_user(request)
     favorites = favorite_devices_for(user["id"])
     recent = recent_devices_for(user["id"])
+    saved_modems = [device for device in favorites + recent if device["category"] == "Modems"]
+    if saved_modems:
+        try:
+            modems = host_rows("Modems")
+        except RuntimeError:
+            modems = []
+        mac_addresses = {modem["id"]: modem.get("mac_address") for modem in modems}
+        for device in saved_modems:
+            device["mac_address"] = mac_addresses.get(device["host_id"])
     favorite_ids = {device["host_id"] for device in favorites}
     return render(request, "favorites.html", favorites=favorites, recent=recent,
                   favorite_ids=favorite_ids)
@@ -326,7 +335,8 @@ async def devices_api(request: Request, category: str, q: str = "",
         rows = await asyncio.to_thread(host_rows, category)
     except RuntimeError as exc:
         return JSONResponse({"error": str(exc)}, status_code=503)
-    rows = [{**row, "display_name": device_display_name(row.get("name"), row.get("address"))}
+    rows = [{**row, "display_name": device_display_name(
+        row.get("name"), row.get("address"), row.get("mac_address"))}
             for row in rows]
     query = normalize_device_search(q.strip()[:100])
     if selected_ids is not None:
