@@ -3,18 +3,20 @@ import asyncio
 import ipaddress
 import json
 import math
+import re
 import time
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
+import edfa_service_groups
 from app_config import device_display_name
 from app_storage import (cmts_for, cmts_list, favorite_devices_for, favorite_ids_for,
                          recent_devices_for, record_recent_device, remove_favorite,
                          save_favorite, setting, snmp_community_for,
                          snmp_write_community_for)
-from app_web import checked_form, render, require_user
+from app_web import add_message, checked_form, render, require_admin, require_user
 from cable_test import CableTestBusy, run_cable_test
 from edfa_topology import (LAYOUT_COORDINATE_LIMIT, ROUTE_POINT_LIMIT, load_layout, load_topology,
                            match_devices, save_layout)
@@ -26,7 +28,7 @@ from snmp_monitor import (display_modem_values, snapshot_for as snmp_snapshot_fo
                           uptime_for)
 from switch_monitor import (DEFAULT_EXCLUDED_NAMES, mac_ports_for, parse_excluded_names,
                             snapshot_for as switch_snapshot_for, traffic_for)
-from zabbix_service import (amplifier_list_optical_levels, category_filter,
+from zabbix_service import (amplifier_list_optical_levels, category_filter, clear_caches,
                              edfa_levels, ups_levels,
                              device_descriptions, host_rows,
                              modem_list_levels,
@@ -265,6 +267,35 @@ async def edfa_topology_response(user):
     }
 
 
+@router.get("/api/devices/EDFA/topology/{node_id}/amplifiers")
+async def edfa_downstream_amplifiers(request: Request, node_id: str):
+    require_user(request, api=True)
+    try:
+        topology = await asyncio.to_thread(load_topology)
+        node = next((node for node in topology["nodes"] if node["id"] == node_id
+                     and node["type"] == "edfa"), None)
+        if node is None:
+            raise HTTPException(404)
+        group = edfa_service_groups.topology_group_name(node).casefold()
+        catalogue = await asyncio.to_thread(host_rows, "TV_Amplifires")
+    except (OSError, ValueError, RuntimeError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=503)
+    hosts = [row for row in catalogue if any(name.casefold() == group for name in row.get("groups", []))]
+    try:
+        readings = await asyncio.to_thread(amplifier_list_optical_levels, [row["id"] for row in hosts],
+                                           include_raw=True) if hosts else {}
+    except RuntimeError:
+        readings = {}
+    amplifiers = []
+    for row in hosts:
+        name = re.sub(r"^Tallinn[_\s,]+", "", row["name"], flags=re.I)
+        for address in {row.get("address"), row.get("interface_ip")} - {None, "", "—"}:
+            name = re.sub(r"\s+(?:-\s*)?" + re.escape(address) + r"\s*$", "", name)
+        label = " ".join(name.replace("_", " ").split()) or row["name"]
+        amplifiers.append({"id": row["id"], "name": label, "optical_level": readings.get(row["id"])})
+    return JSONResponse({"amplifiers": amplifiers}, headers={"Cache-Control": "no-store"})
+
+
 @router.post("/api/devices/EDFA/topology-layout")
 async def update_edfa_topology_layout(request: Request):
     user = require_user(request, api=True)
@@ -395,6 +426,10 @@ async def devices_api(request: Request, category: str, q: str = "",
     total = len(rows)
     if view == "tree":
         favorite_ids = favorite_ids_for(user["id"])
+        if category == "TV_Amplifires" and user["role"] == "admin":
+            rows = [{**row, "edfa_editable": edfa_service_groups.is_tallinn_amplifier(
+                row["name"], row.get("groups", [])) and bool(edfa_service_groups.host_buildings(
+                    row["name"], row.get("technical_name", "")))} for row in rows]
         return {"devices": [{**row, "favorite": row["id"] in favorite_ids,
                              **({"optical_level": all_optical_levels.get(row["id"])}
                                 if all_optical_levels is not None else {})}
@@ -510,6 +545,37 @@ async def device_detail(request: Request, category: str, host_id: str):
     return render(request, "device.html", category=category, device=device,
                   favorite=host_id in favorite_ids_for(user["id"]),
                   device_http_url=device_http_url(device))
+
+
+@router.get("/devices/TV_Amplifires/{host_id}/edfa")
+def amplifier_edfa_page(request: Request, host_id: str):
+    require_admin(request)
+    try:
+        options = edfa_service_groups.assignment_options(host_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return render(request, "amplifier_edfa.html", options=options)
+
+
+@router.post("/devices/TV_Amplifires/{host_id}/edfa")
+async def update_amplifier_edfa(request: Request, host_id: str):
+    require_admin(request)
+    form = await checked_form(request)
+    address = str(form.get("address", ""))
+    group_id = str(form.get("group_id", ""))
+    try:
+        count = await asyncio.to_thread(edfa_service_groups.assign_address, host_id, address, group_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        add_message(request, str(exc), "error")
+        return RedirectResponse(request.url.path, status_code=303)
+    finally:
+        clear_caches()
+    add_message(request, f"Назначение EDFA для {address} сохранено. Хостов по адресу: {count}.")
+    return RedirectResponse("/devices/TV_Amplifires", status_code=303)
 
 
 @router.get("/api/devices/{category}/{host_id}/ping")

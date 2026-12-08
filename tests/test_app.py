@@ -323,6 +323,35 @@ class AppTests(unittest.TestCase):
         self.assertRegex(page.text, r'src="/static/optical\.js\?v=\d+"')
         self.assertNotIn('src="http://', page.text)
 
+    def test_edfa_downstream_amplifiers_use_exact_group_and_optical_power(self):
+        path = "/api/devices/EDFA/topology/nelgi31/amplifiers"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.login()
+        group = "Tallinn/amplifiers/EDFA_NELGI_31"
+        other = "Tallinn/amplifiers/EDFA_NELGI_310"
+        catalogue = [
+            {"id": "1", "name": "Tallinn_Nelgi_30 - 192.0.2.1", "address": "192.0.2.1", "groups": [group]},
+            {"id": "2", "name": "Tallinn_Nelgi_30A", "address": "192.0.2.2", "groups": [group]},
+            {"id": "3", "name": "Tallinn_Nelgi_310", "address": "192.0.2.3", "groups": [other]},
+        ]
+        item = {"hostid": "1", "name": "Optical input power", "lastvalue": "-3.401",
+                "status": "0", "value_type": "0", "lastclock": "123", "units": "dBm"}
+        with (patch.object(self.devices, "host_rows", return_value=catalogue) as hosts,
+              patch.object(self.zabbix, "zabbix_call", return_value=[item]) as api):
+            page = self.client.get("/devices/EDFA")
+            self.assertIn('id="topology-amplifiers"', page.text)
+            self.assertEqual(self.client.get(path.replace("nelgi31", "vilde92_tap")).status_code, 404)
+            self.assertEqual(self.client.get(path).json(), {"amplifiers": [
+                {"id": "1", "name": "Nelgi 30",
+                 "optical_level": {"value": "-3.4", "raw_value": "-3.401", "alert": True, "units": "dBm"}},
+                {"id": "2", "name": "Nelgi 30A", "optical_level": None},
+            ]})
+            hosts.assert_called_once_with("TV_Amplifires")
+            self.assertEqual(api.call_args.args[1]["hostids"], ["1", "2"])
+            self.assertEqual(api.call_args.args[1]["filter"], {"name": "Optical input power"})
+            self.assertEqual(self.client.get(path.replace("nelgi31", "vilde92")).json(), {"amplifiers": []})
+            self.assertEqual(api.call_count, 1)
+
     def test_edfa_topology_links_only_unambiguous_hosts_and_keeps_all_edges(self):
         path = "/api/devices/EDFA?view=topology&q=unknown&per_page=25"
         self.assertEqual(self.client.get(path).status_code, 401)
@@ -411,6 +440,123 @@ class AppTests(unittest.TestCase):
         self.assertEqual(unavailable["error"], "Zabbix unavailable")
         self.assertEqual(unavailable["edges"], data["edges"])
         self.assertTrue(all(node["device"] is None for node in unavailable["nodes"]))
+
+    def test_edfa_address_import_and_zabbix_group_sync(self):
+        import edfa_service_groups
+
+        page = "/settings/edfa-groups"
+        self.assertEqual(self.client.get(page, follow_redirects=False).status_code, 303)
+        self.login()
+        token = self.token(page)
+        data = {"version": 1, "branches": [
+            {"group": "EDFA_Mahtra_9", "addresses": ["Mahtra 14", "Raadiku 8/3"]},
+            {"group": "EDFA_NELGI_31", "addresses": ["Vabaduse 209"],
+             "aliases": {"Vabaduse 209": ["Pärnu mnt 453V"]}},
+        ]}
+        rows = [
+            {"hostid": str(index), "host": "", "name": name, "hostgroups": []}
+            for index, name in enumerate(("Tallinn_Mahtra_14", "Tallinn_Mahtra_140",
+                                          "Tallinn_Raadiku_8/31", "Tallinn_Parnu_Mnt_453v",
+                                          "Pärnu_Mahtra_14"), 1)
+        ]
+        groups = [{"groupid": "42", "name": "Tallinn/amplifiers/EDFA_Mahtra_9"}]
+        with patch.object(edfa_service_groups, "SETTING_KEY", "test_edfa_service_addresses"):
+            upload = self.client.post(page + "/upload", data={"csrf_token": token},
+                                      files={"address_map": ("addresses.json", json.dumps(data))})
+            self.assertEqual(upload.status_code, 200)
+            self.assertEqual(edfa_service_groups.load_map(), data)
+            bad = {"version": 1, "branches": [{"group": "Other/invalid", "addresses": ["Mahtra 14"]}]}
+            self.client.post(page + "/upload", data={"csrf_token": token},
+                             files={"address_map": ("bad.json", json.dumps(bad))})
+            self.assertEqual(edfa_service_groups.load_map(), data)
+            replies = {"host.get": rows, "hostgroup.get": groups,
+                       "hostgroup.create": {"groupids": ["43"]}, "hostgroup.massadd": {}}
+            with (patch.object(edfa_service_groups, "category_filter", return_value=("template", ["85"])),
+                  patch.object(edfa_service_groups, "zabbix_call",
+                               side_effect=lambda method, *args, **kwargs: replies[method]) as api):
+                preview = self.client.post(page + "/sync", data={"csrf_token": token})
+                self.assertEqual(preview.status_code, 200)
+                self.assertIn("Tallinn_Mahtra_14</li>", preview.text)
+                self.assertNotIn("Tallinn_Mahtra_140", preview.text)
+                self.assertNotIn("Tallinn_Raadiku_8/31", preview.text)
+                self.assertEqual([call.args[0] for call in api.call_args_list],
+                                 ["host.get", "hostgroup.get"])
+                digest = re.search(r'name="digest" value="([a-f0-9]+)"', preview.text).group(1)
+                api.reset_mock()
+                self.client.post(page + "/sync", data={"csrf_token": token, "digest": "stale"})
+                self.assertEqual([call.args[0] for call in api.call_args_list],
+                                 ["host.get", "hostgroup.get"])
+                api.reset_mock()
+                result = self.client.post(page + "/sync", data={"csrf_token": token, "digest": digest})
+                self.assertIn("Создано групп: 1. Добавлено хостов: 2.", result.text)
+                self.assertEqual([call.args for call in api.call_args_list if call.args[0] in
+                                  ("hostgroup.create", "hostgroup.massadd")], [
+                    ("hostgroup.massadd", {"groups": [{"groupid": "42"}], "hosts": [{"hostid": "1"}]}),
+                    ("hostgroup.create", {"name": "Tallinn/amplifiers/EDFA_NELGI_31"}),
+                    ("hostgroup.massadd", {"groups": [{"groupid": "43"}], "hosts": [{"hostid": "4"}]}),
+                ])
+
+    def test_tallinn_amplifier_address_can_be_assigned_to_existing_edfa(self):
+        import edfa_service_groups
+
+        page = "/devices/TV_Amplifires/101/edfa"
+        self.assertEqual(self.client.get(page, follow_redirects=False).status_code, 303)
+        self.login()
+        groups = [
+            {"groupid": "42", "name": "Tallinn/amplifiers/EDFA_Mahtra_9"},
+            {"groupid": "43", "name": "Tallinn/amplifiers/EDFA_NELGI_31"},
+            {"groupid": "50", "name": "Tallinn/legacy-amplifyers"},
+        ]
+        hosts = [
+            {"hostid": "101", "host": "", "name": "Tallinn_Mahtra_14", "hostgroups": [groups[0], groups[2]]},
+            {"hostid": "102", "host": "", "name": "Tallinn_Mahtra_14_2pod", "hostgroups": [groups[2]]},
+            {"hostid": "103", "host": "", "name": "Tallinn_Mahtra_140", "hostgroups": [groups[0]]},
+        ]
+        data = {"version": 1, "branches": [
+            {"group": "EDFA_Mahtra_9", "addresses": ["Mahtra 14", "Mahtra 140"],
+             "aliases": {"Mahtra 14": ["Mahtra Street 14"]}},
+        ]}
+        calls = {"host.get": hosts, "hostgroup.get": groups,
+                 "hostgroup.massadd": {}, "hostgroup.massremove": {}}
+        with (patch.object(edfa_service_groups, "SETTING_KEY", "test_edfa_manual_addresses"),
+              patch.object(edfa_service_groups, "category_filter", return_value=("template", ["85"])),
+              patch.object(edfa_service_groups, "zabbix_call",
+                           side_effect=lambda method, *args, **kwargs: calls[method]) as api):
+            edfa_service_groups.save_map(data)
+            self.assertEqual(self.client.get(page.replace("101", "999")).status_code, 404)
+            options = self.client.get(page)
+            self.assertEqual(options.status_code, 200)
+            self.assertIn('value="42" selected', options.text)
+            self.assertIn('value="43"', options.text)
+            self.assertNotIn('value="50"', options.text)
+            form = {"csrf_token": self.token(page), "address": "Mahtra 14", "group_id": "43"}
+            self.assertEqual(self.client.post(page, data={"address": "Mahtra 14"}).status_code, 400)
+            with patch("routes_devices.require_admin", side_effect=self.devices.HTTPException(403)):
+                self.assertEqual(self.client.post(page, data=form).status_code, 403)
+            api.reset_mock()
+            invalid = self.client.post(page, data={**form, "group_id": "50"}, follow_redirects=False)
+            self.assertEqual(invalid.headers["location"], page)
+            self.assertTrue(all(call.args[0] in ("host.get", "hostgroup.get") for call in api.call_args_list))
+            api.reset_mock()
+            result = self.client.post(page, data=form, follow_redirects=False)
+            self.assertEqual(result.headers["location"], "/devices/TV_Amplifires")
+            self.assertEqual([call.args for call in api.call_args_list if "mass" in call.args[0]], [
+                ("hostgroup.massadd", {"groups": [{"groupid": "43"}],
+                                      "hosts": [{"hostid": "101"}, {"hostid": "102"}]}),
+                ("hostgroup.massremove", {"groupids": ["42"], "hostids": ["101"]}),
+            ])
+            self.assertEqual(edfa_service_groups.load_map()["branches"], [
+                {"group": "EDFA_Mahtra_9", "addresses": ["Mahtra 140"], "aliases": {}},
+                {"group": "EDFA_NELGI_31", "addresses": ["Mahtra 14"],
+                 "aliases": {"Mahtra 14": ["Mahtra Street 14"]}},
+            ])
+        devices = [{"id": "101", "name": "Tallinn_Mahtra_14", "address": "192.0.2.101",
+                    "technical_name": "", "groups": ["Tallinn/legacy-amplifyers"]},
+                   {"id": "104", "name": "Tartu_Test_1", "address": "192.0.2.104",
+                    "technical_name": "", "groups": ["Tartu/amplifiers"]}]
+        with patch.object(self.devices, "host_rows", return_value=devices):
+            result = self.client.get("/api/devices/TV_Amplifires?view=tree").json()["devices"]
+            self.assertEqual([device["edfa_editable"] for device in result], [True, False])
 
     def test_device_search_folds_latin_diacritics(self):
         normalize = self.zabbix.normalize_device_search

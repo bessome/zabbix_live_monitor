@@ -51,8 +51,24 @@
     <span id="topology-selected-node" role="status"></span>
     <button type="button" id="topology-clear-selection">Сбросить выделение</button>
   </div>
-  <div id="topology-viewport" class="topology-viewport" tabindex="0" role="region" aria-label="Направление оптического сигнала слева направо">
-    <div class="topology-frame"><div class="topology-canvas"></div></div>
+  <div class="topology-workspace">
+    <div id="topology-viewport" class="topology-viewport" tabindex="0" role="region" aria-label="Направление оптического сигнала слева направо">
+      <div class="topology-frame"><div class="topology-canvas"></div></div>
+    </div>
+    <aside id="topology-amplifiers" class="topology-amplifiers" aria-labelledby="topology-amplifiers-title" hidden>
+      <div class="topology-amplifiers-heading">
+        <h3 id="topology-amplifiers-title"></h3>
+        <button type="button" id="topology-amplifiers-close" aria-label="Закрыть список усилителей">×</button>
+      </div>
+      <p id="topology-amplifiers-status" role="status" hidden></p>
+      <table class="device-metric-table topology-amplifiers-table" hidden>
+        <thead><tr>
+          <th scope="col">Адрес</th>
+          <th scope="col" aria-sort="none"><button id="topology-amplifiers-sort" type="button">Optical power</button></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </aside>
   </div>
   </div>
   <section id="topology-unplaced" hidden>
@@ -89,11 +105,12 @@
 const category = document.getElementById("device-list").dataset.category;
 const rows = document.getElementById("rows");
 // One definition per visible value; reuse for list rows and every tree branch.
+const amplifierOpticalColumn = {key: "optical", label: "Опт. уровень", path: ["optical_level"], min: -3.4, max: Infinity};
 const metricColumns = category === "Modems"
   ? [{key: "us", label: "US Level", path: ["modem_levels", "us"], min: 20, max: 52},
      {key: "ds", label: "DS Level", path: ["modem_levels", "ds"], min: -15, max: 18},
      {key: "ds_snr", label: "DS SNR", mobileLabel: "SNR", path: ["modem_levels", "ds_snr"], min: 30, minExclusive: true}]
-  : category === "TV_Amplifires" ? [{key: "optical", label: "Опт. уровень", path: ["optical_level"], min: -3.4, max: Infinity}]
+  : category === "TV_Amplifires" ? [amplifierOpticalColumn]
   : category === "EDFA" ? [{key: "output", label: "Optical output level", mobileLabel: "OUT", path: ["edfa_levels", "output"]},
      {key: "input", label: "Optical input level", mobileLabel: "IN", path: ["edfa_levels", "input"]}]
   : category === "UPSs" ? [{key: "load", label: "Output Load L1", mobileLabel: "Load L1", path: ["ups_levels", "load"]},
@@ -120,7 +137,7 @@ const viewStorageKey = "zabbix-device-view:" + category;
 const summaryCache = new Map();
 const topology = category === "EDFA" && typeof createEdfaTopology === "function"
   ? createEdfaTopology(document.getElementById("edfa-topology"), {
-      columns: metricColumns, updateRowSummary, deviceLink, favoriteButton, refresh
+      columns: metricColumns, amplifierOpticalColumn, updateRowSummary, deviceLink, favoriteButton, refresh
     })
   : null;
 const allowedViews = topology ? ["list", "tree", "topology"] : ["list", "tree"];
@@ -369,11 +386,11 @@ function availabilityIndicator(value) {
 function listColumnValue(summary, column) {
   return column.path.reduce((data, key) => data?.[key], summary);
 }
-function updateRowSummary(row, device, summary) {
+function updateRowSummary(row, device, summary, displayColumns = metricColumns) {
   if (category === "TV_Amplifires" && row.nameLink && summary && "device_description" in summary)
     row.nameLink.textContent = deviceNameText(device, summary);
   const states = [];
-  for (const column of metricColumns) {
+  for (const column of displayColumns) {
     const {cell, value} = row.metricCells.get(column.key);
     value.className = "device-description";
     value.removeAttribute("title");
@@ -400,7 +417,7 @@ function updateRowSummary(row, device, summary) {
     : states.length && states.every(state => state === "normal") ? "normal"
     : states.some(state => state === "critical" || state === "warning") ? "mixed" : "unknown";
 }
-function deviceRow(device) {
+function deviceRow(device, inTree = false) {
   const tr = document.createElement("tr");
   tr.dataset.hostId = device.id;
   tr.setAttribute("style", "--metric-columns: " + (metricColumns.filter(column => !column.text).length || 1));
@@ -419,6 +436,14 @@ function deviceRow(device) {
   nameRow.appendChild(select);
   tr.nameLink = deviceLink(device);
   nameRow.append(availabilityIndicator(device.availability), tr.nameLink);
+  if (inTree && device.edfa_editable) {
+    const edfaLink = document.createElement("a");
+    edfaLink.href = "/devices/TV_Amplifires/" + encodeURIComponent(device.id) + "/edfa";
+    edfaLink.className = "device-edfa-link";
+    edfaLink.textContent = "Назначить EDFA";
+    edfaLink.setAttribute("aria-label", "Назначить EDFA для " + (device.display_name || device.name));
+    nameRow.append(edfaLink);
+  }
   nameCell.appendChild(nameRow);
   tr.appendChild(nameCell);
   tr.metricCells = new Map();
@@ -583,7 +608,7 @@ function renderTree(devices) {
         head.appendChild(heading);
         table.appendChild(head);
         body = document.createElement("tbody");
-        for (const device of sortedBranchDevices(child.devices, branchSorts.get(groupPath) || "name:asc")) body.appendChild(deviceRow(device));
+        for (const device of sortedBranchDevices(child.devices, branchSorts.get(groupPath) || "name:asc")) body.appendChild(deviceRow(device, true));
         table.appendChild(body);
         content.appendChild(table);
       }
@@ -593,7 +618,7 @@ function renderTree(devices) {
         if (!body) return;
         const existing = new Map([...body.rows].map(row => [row.dataset.hostId, row]));
         body.replaceChildren(...sortedBranchDevices(child.devices, branchSorts.get(groupPath) || "name:asc")
-          .map(device => existing.get(String(device.id)) || deviceRow(device)));
+          .map(device => existing.get(String(device.id)) || deviceRow(device, true)));
       };
       details.loadSummaries = () => {
         if (!body) return Promise.resolve();

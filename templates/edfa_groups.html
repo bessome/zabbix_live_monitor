@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% block title %}Адреса EDFA Tallinn · Zabbix Live Monitoring{% endblock %}
+{% block content %}
+<p><a href="/settings">← Настройки</a></p>
+<h1>Адреса EDFA Tallinn</h1>
+<section class="panel">
+  <h2>Каталог адресов</h2>
+  <p>{% if address_map %}Веток в сохранённом каталоге: {{ address_map.branches|length }}.{% else %}Загрузите JSON-каталог адресов EDFA.{% endif %}</p>
+  <form method="post" action="/settings/edfa-groups/upload" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>JSON с адресами <input type="file" name="address_map" accept=".json,application/json" required></label>
+    <button type="submit">Сохранить каталог</button>
+  </form>
+</section>
+{% if address_map %}
+<section class="panel">
+  <h2>Группы хостов Zabbix</h2>
+  <p>Адреса сопоставляются с хостами категории TV_Amplifires в Tallinn. Хосты добавляются в подгруппы <code>Tallinn/amplifiers</code>.</p>
+  {% if plan %}
+    {% for branch in plan.branches %}
+      <details>
+        <summary>{{ branch.group }} · к добавлению {{ branch.add|length }}{% if branch.create %} · новая группа{% endif %}</summary>
+        <ul>
+          {% for address, hosts in branch.addresses.items() %}
+            <li>{{ address }}{% if hosts %}
+              <ul>{% for host in hosts %}<li>{{ host.name }}{% if host.assigned %} · уже в группе{% endif %}</li>{% endfor %}</ul>
+            {% else %} · нет совпадения{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endfor %}
+    {% if plan.conflicts %}
+      <details><summary>Конфликты сопоставления · {{ plan.conflicts|length }}</summary>
+        <ul>{% for item in plan.conflicts %}<li>{{ item.host }} · {{ item.groups|join(', ') }}</li>{% endfor %}</ul>
+      </details>
+    {% endif %}
+  {% endif %}
+  <form method="post" action="/settings/edfa-groups/sync">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if plan %}
+      <input type="hidden" name="digest" value="{{ plan.digest }}">
+      <button type="submit">Добавить в Zabbix</button>
+    {% else %}
+      <button type="submit">Проверить сопоставление</button>
+    {% endif %}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

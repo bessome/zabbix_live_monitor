@@ -652,6 +652,17 @@ test('every list has separate value cells and the favorite action remains last',
     assert.equal(vm.runInContext('renderedRow.children[0].children.length', page.context), 1);
     assert.equal(vm.runInContext('renderedRow.children[0].children[0].children.at(-1).textContent', page.context),
       category === 'TV_Amplifires' ? 'Device - 192.0.2.42 (Description)' : 'Device - 192.0.2.42');
+    if (category === 'TV_Amplifires') {
+      vm.runInContext(`
+        const editableAmplifier = {id: '42', name: 'Tallinn_Mahtra_14', edfa_editable: true};
+        const treeAmplifier = deviceRow(editableAmplifier, true);
+        const listAmplifier = deviceRow(editableAmplifier);
+      `, page.context);
+      assert.equal(vm.runInContext('treeAmplifier.children[0].children[0].children.at(-1).href', page.context),
+        '/devices/TV_Amplifires/42/edfa');
+      assert.equal(vm.runInContext('listAmplifier.children[0].children[0].children.length', page.context), 3);
+      assert.equal(vm.runInContext('treeAmplifier.children.at(-1).className', page.context), 'device-favorite-cell');
+    }
     if (category === 'Modems') {
       assert.equal(vm.runInContext('renderedRow.children[1].dataset.label', page.context), 'US Level');
       assert.equal(vm.runInContext('renderedRow.children[2].dataset.label', page.context), 'DS Level');

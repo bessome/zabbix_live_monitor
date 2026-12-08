@@ -28,6 +28,7 @@ html[data-theme="dark"] .device-metric-table .device-metric-cell[data-metric-sta
 .device-metric-table tr[data-level-state="critical"] td{background:#a32923;color:#fff}
 .device-metric-table td a{color:inherit}
 .device-metric-table .device-name-row{gap:7px;flex-wrap:wrap}
+.device-name-row .device-edfa-link{font-size:12px;white-space:nowrap;text-decoration:underline}
 @keyframes list-metric-alert{from{background:#a32923}to{background:#7e2225}}
 .amplifier-sort-button{background:transparent;color:inherit;padding:3px 0;text-align:left;font-weight:600}
 .amplifier-sort-button:hover{background:transparent;color:#17609d}

@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from starlette.datastructures import UploadFile
 
 from app_config import CATEGORIES, format_display_timestamp
 from app_storage import (DEFAULT_ACTIVITY_RETENTION_DAYS, check_password,
@@ -17,6 +18,7 @@ from app_storage import (DEFAULT_ACTIVITY_RETENTION_DAYS, check_password,
                           purge_expired_activity, setting)
 from app_web import add_message, checked_form, render, require_admin
 from cmts_groups import apply_plan, build_plan
+import edfa_service_groups
 from mac_vendors import database_status, update_database
 from registration_mail import notify_activation
 from switch_monitor import DEFAULT_EXCLUDED_NAMES, parse_excluded_names
@@ -164,6 +166,62 @@ async def apply_cmts_groups(request: Request, cmts_id: int):
     clear_caches()
     add_message(request, f"Создано групп: {created}. Обновлено модемов: {changed}.")
     return RedirectResponse("/settings/cmts", status_code=303)
+
+
+@router.get("/settings/edfa-groups")
+def edfa_groups_page(request: Request):
+    require_admin(request)
+    return render(request, "edfa_groups.html", address_map=edfa_service_groups.load_map(), plan=None)
+
+
+@router.post("/settings/edfa-groups/upload")
+async def upload_edfa_groups(request: Request):
+    require_admin(request)
+    form = await checked_form(request)
+    file = form.get("address_map")
+    try:
+        if not isinstance(file, UploadFile):
+            raise ValueError("Выберите JSON-файл с адресами EDFA.")
+        try:
+            raw = await file.read(edfa_service_groups.MAX_UPLOAD_BYTES + 1)
+        finally:
+            await file.close()
+        if len(raw) > edfa_service_groups.MAX_UPLOAD_BYTES:
+            raise ValueError("JSON-файл должен быть не больше 256 КиБ.")
+        data = edfa_service_groups.parse_map(raw.decode("utf-8-sig"))
+        await asyncio.to_thread(edfa_service_groups.save_map, data)
+    except UnicodeDecodeError:
+        add_message(request, "Сохраните JSON-файл в кодировке UTF-8.", "error")
+    except ValueError as exc:
+        add_message(request, str(exc), "error")
+    else:
+        add_message(request, f"Каталог адресов сохранён. Веток EDFA: {len(data['branches'])}.")
+    return RedirectResponse("/settings/edfa-groups", status_code=303)
+
+
+@router.post("/settings/edfa-groups/sync")
+async def sync_edfa_groups(request: Request):
+    require_admin(request)
+    form = await checked_form(request)
+    digest = form.get("digest")
+    try:
+        try:
+            data, plan, result = await asyncio.to_thread(edfa_service_groups.sync_saved_map, digest)
+        finally:
+            if digest is not None:
+                clear_caches()
+        if digest is None:
+            return render(request, "edfa_groups.html", address_map=data, plan=plan)
+        if result is None:
+            add_message(request, "Каталог адресов или данные в Zabbix изменились. Проверьте обновлённый список.",
+                        "error")
+            return render(request, "edfa_groups.html", address_map=data, plan=plan)
+        created, added = result
+    except (RuntimeError, ValueError) as exc:
+        add_message(request, str(exc), "error")
+    else:
+        add_message(request, f"Создано групп: {created}. Добавлено хостов: {added}.")
+    return RedirectResponse("/settings/edfa-groups", status_code=303)
 
 
 @router.get("/settings")

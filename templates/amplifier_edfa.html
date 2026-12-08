@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% block title %}Назначить EDFA · Zabbix Live Monitoring{% endblock %}
+{% block content %}
+<p><a href="/devices/TV_Amplifires">← К дереву TV_Amplifiers</a></p>
+<h1>Назначить EDFA</h1>
+<section class="panel">
+  <h2>{{ options.host }}</h2>
+  <p>Текущая EDFA: {% if options.current %}{{ options.current|map('replace', 'Tallinn/amplifiers/', '')|join(', ') }}{% else %}без группы EDFA{% endif %}</p>
+  {% if options.addresses and options.groups %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Адрес
+      <select name="address" required>
+        {% if options.addresses|length > 1 %}<option value="">Выберите адрес</option>{% endif %}
+        {% for address in options.addresses %}<option>{{ address }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>EDFA
+      <select name="group_id" required>
+        <option value="">Выберите группу</option>
+        {% for group in options.groups %}
+        <option value="{{ group.groupid }}"{% if options.current == [group.name] %} selected{% endif %}>{{ group.name|replace('Tallinn/amplifiers/', '') }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <p>Назначение применяется ко всем усилителям TV_Amplifiers по выбранному адресу.</p>
+    <button type="submit">Сохранить</button>
+  </form>
+  {% elif not options.addresses %}
+  <p>Адрес усилителя не удалось определить по имени хоста в Zabbix.</p>
+  {% else %}
+  <p>В Tallinn/amplifiers нет подгрупп EDFA.</p>
+  {% endif %}
+</section>
+{% endblock %}

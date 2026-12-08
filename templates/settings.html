@@ -1,5 +1,7 @@
 {% extends "base.html" %}{% block title %}Настройки · Zabbix Live Monitoring{% endblock %}
 {% block content %}<h1>Настройки приложения</h1>
+<section class="panel"><h2>Адреса EDFA Tallinn</h2>
+<p><a href="/settings/edfa-groups">Загрузить JSON и синхронизировать группы Zabbix</a></p></section>
 <section class="panel"><h2>Zabbix API</h2>
 <p>Токен: <strong>{{ "задан через ZABBIX_API_TOKEN" if token_configured else "не задан" }}</strong>. Секрет хранится вне базы данных.</p>
 <form method="post" action="/settings/check"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Проверить соединение</button></form></section>
