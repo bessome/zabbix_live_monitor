@@ -4,18 +4,30 @@
 <h1>Адреса EDFA Tallinn</h1>
 <section class="panel">
   <h2>Каталог адресов</h2>
-  <p>{% if address_map %}Веток в сохранённом каталоге: {{ address_map.branches|length }}.{% else %}Загрузите JSON-каталог адресов EDFA.{% endif %}</p>
-  <form method="post" action="/settings/edfa-groups/upload" enctype="multipart/form-data">
+  <form method="post" action="/settings/edfa-groups/sync">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>JSON с адресами <input type="file" name="address_map" accept=".json,application/json" required></label>
-    <button type="submit">Сохранить каталог</button>
+    <input type="hidden" name="catalog_revision" value="{{ catalog_revision }}">
+    <label for="edfa-catalog-json">JSON с адресами EDFA</label>
+    <textarea id="edfa-catalog-json" class="catalog-json-editor" name="catalog_json" rows="18" wrap="off" spellcheck="false" autocapitalize="off" required>{{ catalog_json }}</textarea>
+    <div class="inline-form">
+      <button type="submit" name="action" value="save">Сохранить JSON</button>
+      <button type="submit" name="action" value="preview" formaction="/settings/edfa-groups/sync#edfa-preview">Сохранить и проверить сопоставление</button>
+      <a href="/settings/edfa-groups">Открыть сохранённый JSON</a>
+    </div>
   </form>
+  <details class="catalog-json-upload">
+    <summary>Загрузить JSON из файла</summary>
+    <form method="post" action="/settings/edfa-groups/upload" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Файл JSON <input type="file" name="address_map" accept=".json,application/json" required></label>
+      <button type="submit">Загрузить и сохранить</button>
+    </form>
+  </details>
 </section>
-{% if address_map %}
-<section class="panel">
+{% if plan %}
+<section class="panel" id="edfa-preview">
   <h2>Группы хостов Zabbix</h2>
   <p>Адреса сопоставляются с хостами категории TV_Amplifires в Tallinn. Хосты добавляются в подгруппы <code>Tallinn/amplifiers</code>.</p>
-  {% if plan %}
     {% for branch in plan.branches %}
       <details>
         <summary>{{ branch.group }} · к добавлению {{ branch.add|length }}{% if branch.create %} · новая группа{% endif %}</summary>
@@ -33,16 +45,16 @@
         <ul>{% for item in plan.conflicts %}<li>{{ item.host }} · {{ item.groups|join(', ') }}</li>{% endfor %}</ul>
       </details>
     {% endif %}
-  {% endif %}
   <form method="post" action="/settings/edfa-groups/sync">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {% if plan %}
-      <input type="hidden" name="digest" value="{{ plan.digest }}">
-      <button type="submit">Добавить в Zabbix</button>
-    {% else %}
-      <button type="submit">Проверить сопоставление</button>
-    {% endif %}
+    <input type="hidden" name="digest" value="{{ plan.digest }}">
+    <button type="submit" id="edfa-sync-apply">Добавить в Zabbix</button>
   </form>
 </section>
+<script>
+const editor = document.getElementById("edfa-catalog-json");
+const apply = document.getElementById("edfa-sync-apply");
+editor.addEventListener("input", () => { apply.disabled = editor.value !== editor.defaultValue; });
+</script>
 {% endif %}
 {% endblock %}

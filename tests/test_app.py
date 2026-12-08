@@ -8,6 +8,7 @@ import time
 import unittest
 from contextlib import closing
 from datetime import datetime, timezone
+from html import unescape
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -469,18 +470,38 @@ class AppTests(unittest.TestCase):
             self.client.post(page + "/upload", data={"csrf_token": token},
                              files={"address_map": ("bad.json", json.dumps(bad))})
             self.assertEqual(edfa_service_groups.load_map(), data)
+            saved_page = self.client.get(page).text
+            editor = re.search(r'<textarea[^>]+name="catalog_json"[^>]*>(.*?)</textarea>', saved_page, re.S)
+            self.assertEqual(json.loads(unescape(editor.group(1))), data)
+            revision = re.search(r'name="catalog_revision" value="([a-f0-9]+)"', saved_page).group(1)
             replies = {"host.get": rows, "hostgroup.get": groups,
                        "hostgroup.create": {"groupids": ["43"]}, "hostgroup.massadd": {}}
             with (patch.object(edfa_service_groups, "category_filter", return_value=("template", ["85"])),
                   patch.object(edfa_service_groups, "zabbix_call",
                                side_effect=lambda method, *args, **kwargs: replies[method]) as api):
-                preview = self.client.post(page + "/sync", data={"csrf_token": token})
+                edit_form = {"csrf_token": token, "catalog_revision": revision, "action": "preview"}
+                invalid = self.client.post(page + "/sync", data={**edit_form, "catalog_json": '{"broken":'})
+                self.assertIn('{"broken":</textarea>', unescape(invalid.text))
+                self.assertEqual(edfa_service_groups.load_map(), data)
+                api.assert_not_called()
+                edited = {**data, "source": "Ручная правка"}
+                edited["branches"] = [{**data["branches"][0], "addresses": ["Mahtra 14"]}, data["branches"][1]]
+                preview = self.client.post(page + "/sync", data={
+                    **edit_form, "catalog_json": json.dumps(edited, ensure_ascii=False)})
                 self.assertEqual(preview.status_code, 200)
+                self.assertEqual(edfa_service_groups.load_map(), edited)
+                self.assertIn("Ручная правка", preview.text)
                 self.assertIn("Tallinn_Mahtra_14</li>", preview.text)
                 self.assertNotIn("Tallinn_Mahtra_140", preview.text)
                 self.assertNotIn("Tallinn_Raadiku_8/31", preview.text)
                 self.assertEqual([call.args[0] for call in api.call_args_list],
                                  ["host.get", "hostgroup.get"])
+                api.reset_mock()
+                changed = self.client.post(page + "/sync", data={**edit_form,
+                    "action": "save", "catalog_json": json.dumps(data)})
+                self.assertIn("Каталог уже изменился", changed.text)
+                self.assertEqual(edfa_service_groups.load_map(), edited)
+                api.assert_not_called()
                 digest = re.search(r'name="digest" value="([a-f0-9]+)"', preview.text).group(1)
                 api.reset_mock()
                 self.client.post(page + "/sync", data={"csrf_token": token, "digest": "stale"})

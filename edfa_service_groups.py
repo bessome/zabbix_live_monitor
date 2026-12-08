@@ -87,8 +87,14 @@ def parse_map(raw):
     return data
 
 
-def save_map(data):
+def map_revision(data):
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def save_map(data, expected_revision=None):
     with _catalog_lock, closing(connect()) as con, con:
+        if expected_revision is not None and expected_revision != map_revision(load_map()):
+            raise ValueError("Каталог уже изменился. Откройте актуальный JSON и перенесите в него свои правки.")
         con.execute("INSERT INTO settings(key,value) VALUES (?,?) "
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                     (SETTING_KEY, json.dumps(data, ensure_ascii=False)))

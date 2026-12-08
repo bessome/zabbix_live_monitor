@@ -1,6 +1,7 @@
 """Administrative settings, Zabbix catalog and user management."""
 import asyncio
 import ipaddress
+import json
 import logging
 import os
 import re
@@ -168,10 +169,19 @@ async def apply_cmts_groups(request: Request, cmts_id: int):
     return RedirectResponse("/settings/cmts", status_code=303)
 
 
+def _render_edfa_groups(request, data, plan=None, draft=None, revision=None):
+    if draft is None:
+        draft = json.dumps(data or {"version": 1, "branches": []}, ensure_ascii=False, indent=2)
+    if revision is None:
+        revision = edfa_service_groups.map_revision(data)
+    return render(request, "edfa_groups.html", plan=plan,
+                  catalog_json=draft, catalog_revision=revision)
+
+
 @router.get("/settings/edfa-groups")
 def edfa_groups_page(request: Request):
     require_admin(request)
-    return render(request, "edfa_groups.html", address_map=edfa_service_groups.load_map(), plan=None)
+    return _render_edfa_groups(request, edfa_service_groups.load_map())
 
 
 @router.post("/settings/edfa-groups/upload")
@@ -204,6 +214,22 @@ async def sync_edfa_groups(request: Request):
     require_admin(request)
     form = await checked_form(request)
     digest = form.get("digest")
+    if "catalog_json" in form:
+        raw = str(form["catalog_json"])
+        revision = str(form.get("catalog_revision", ""))
+        try:
+            if len(raw.encode("utf-8")) > edfa_service_groups.MAX_UPLOAD_BYTES:
+                raise ValueError("JSON-каталог должен быть не больше 256 КиБ.")
+            data = edfa_service_groups.parse_map(raw)
+            await asyncio.to_thread(edfa_service_groups.save_map, data, revision)
+        except ValueError as exc:
+            add_message(request, str(exc), "error")
+            data = await asyncio.to_thread(edfa_service_groups.load_map)
+            return _render_edfa_groups(request, data, draft=raw, revision=revision)
+        add_message(request, "Каталог адресов сохранён.")
+        if form.get("action") != "preview":
+            return RedirectResponse("/settings/edfa-groups", status_code=303)
+        digest = None
     try:
         try:
             data, plan, result = await asyncio.to_thread(edfa_service_groups.sync_saved_map, digest)
@@ -211,11 +237,11 @@ async def sync_edfa_groups(request: Request):
             if digest is not None:
                 clear_caches()
         if digest is None:
-            return render(request, "edfa_groups.html", address_map=data, plan=plan)
+            return _render_edfa_groups(request, data, plan)
         if result is None:
             add_message(request, "Каталог адресов или данные в Zabbix изменились. Проверьте обновлённый список.",
                         "error")
-            return render(request, "edfa_groups.html", address_map=data, plan=plan)
+            return _render_edfa_groups(request, data, plan)
         created, added = result
     except (RuntimeError, ValueError) as exc:
         add_message(request, str(exc), "error")
