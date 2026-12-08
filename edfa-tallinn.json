@@ -719,7 +719,7 @@
       },
       "outputs": [
         null,
-        "vilde92",
+        null,
         "oismae78_edfa3"
       ]
     },
@@ -1259,14 +1259,6 @@
       "id": "e062",
       "source": "oismae78_edfa1_splitter",
       "target": "oismae78_edfa3",
-      "type": "signal_path",
-      "source_branch": null,
-      "evidence": "oismae_update_image"
-    },
-    {
-      "id": "e063",
-      "source": "oismae78_edfa1_splitter",
-      "target": "vilde92",
       "type": "signal_path",
       "source_branch": null,
       "evidence": "oismae_update_image"

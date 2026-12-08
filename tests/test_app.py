@@ -389,7 +389,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(nodes["parnu48a"]["address_label"], "Pärnu mnt 48a")
         self.assertEqual(nodes["oismae78_edfa1"]["device"]["id"], "8")
         for number, target, outputs, host_id in (
-            (1, "oismae78_edfa3", [None, "vilde92", "oismae78_edfa3"], "11"),
+            (1, "oismae78_edfa3", [None, None, "oismae78_edfa3"], "11"),
             (2, "ehitaja13", [None, "ehitaja13", None], "12"),
         ):
             amplifier = f"oismae78_edfa{number}"
@@ -441,7 +441,8 @@ class AppTests(unittest.TestCase):
             self.assertEqual(automatic["layout"], {})
             self.assertEqual(automatic["edge_routes"], {})
             self.assertEqual(automatic["edge_styles"], {})
-            layout_file.write_text(json.dumps(snapshot), encoding="utf-8")
+            old_ports = {**snapshot["ports"], "outputs": {"e063": 1}}
+            layout_file.write_text(json.dumps({**snapshot, "ports": old_ports}), encoding="utf-8")
             before = self.client.get(graph_path).json()
             self.assertEqual({key: before[key] for key in snapshot}, snapshot)
             form = {"csrf_token": token, "positions": json.dumps(positions)}

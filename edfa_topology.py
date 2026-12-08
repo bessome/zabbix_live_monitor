@@ -33,6 +33,9 @@ def load_layout(topology):
         stored = {LAYOUT_KEY: snapshot["layout"], ROUTES_KEY: snapshot["edge_routes"],
                   PORTS_KEY: snapshot["ports"], EDGE_STYLES_KEY: snapshot["edge_styles"]}
     ports = stored.get(PORTS_KEY, {"rotations": {}, "outputs": {}})
+    if isinstance(ports, dict) and isinstance(ports.get("outputs"), dict):
+        ports = {**ports, "outputs": {key: value for key, value in ports["outputs"].items()
+                                     if key in edge_ids}}
     try:
         validate_ports(ports, topology)
     except ValueError:
