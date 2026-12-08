@@ -330,7 +330,8 @@ class AppTests(unittest.TestCase):
         names = ["EDFA 2 - Koorti18", "EDFA 1 - Koorti 18", "EDFA 1 Koorti 18 backup",
                  "parnu-mnt-48a", "Pae 49a", "EDFA 12 - Koorti 18",
                  "Tallinn_Sopsure_220_EDFA_1", "Tallinn_O\u0303isma\u0308e_78_EDFA_1",
-                 "Tallinn_Parnu_Mnt_148a_EDFA", "Tallinn_Nelgi_Edfa_Test"]
+                 "Tallinn_Parnu_Mnt_148a_EDFA", "Tallinn_Nelgi_Edfa_Test",
+                 "Oismae 78 - EDFA 3", "Ehitaja 13 EDFA"]
         rows = [{"id": str(index), "name": name, "technical_name": "", "address": "192.0.2.1"}
                 for index, name in enumerate(names, 1)]
         levels = {"1": {"output": {"value": 20.001, "display_value": "20",
@@ -387,6 +388,18 @@ class AppTests(unittest.TestCase):
         self.assertEqual(nodes["tartu32_edfa1"]["address_label"], "Tartu mnt 32 - 1")
         self.assertEqual(nodes["parnu48a"]["address_label"], "Pärnu mnt 48a")
         self.assertEqual(nodes["oismae78_edfa1"]["device"]["id"], "8")
+        for number, target, outputs, host_id in (
+            (1, "oismae78_edfa3", [None, "vilde92", "oismae78_edfa3"], "11"),
+            (2, "ehitaja13", [None, "ehitaja13", None], "12"),
+        ):
+            amplifier = f"oismae78_edfa{number}"
+            splitter = f"{amplifier}_splitter"
+            self.assertEqual(nodes[splitter]["placement"], {"anchor": amplifier, "side": "right"})
+            self.assertEqual(nodes[splitter]["outputs"], outputs)
+            self.assertIn((amplifier, splitter),
+                          {(edge["source"], edge["target"]) for edge in data["edges"]})
+            self.assertEqual(nodes[target]["device"]["id"], host_id)
+            self.assertEqual(nodes[target]["placement"]["anchor"], splitter)
         self.assertIsNone(nodes["koorti18_edfa1"]["device"])
         self.assertIsNone(nodes["pae49"]["device"])
         self.assertIsNone(nodes["nelgi31"]["device"])

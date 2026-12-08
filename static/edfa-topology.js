@@ -407,7 +407,7 @@ function createEdfaTopology(section, {columns, updateRowSummary, deviceLink, fav
     const placement = position.placement;
     if (!placement) return position;
     const anchor = nodeBounds(positionFor(placement.anchor, overrides));
-    const {width, height} = symbolSize(position.kind, position.outputs);
+    const {width, height} = isPassive(position.kind) ? symbolSize(position.kind, position.outputs) : position;
     const gap = (placement.distance ?? 12) + Math.max(0, (height - width) / 2);
     const insetX = (position.width - width) / 2;
     const preferredLeft = anchor.x - gap - width;

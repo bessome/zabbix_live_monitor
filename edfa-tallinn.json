@@ -9,7 +9,8 @@
     "image": "codex-clipboard-36755104-e2d2-4418-bf38-a17ab2ece5d4.png",
     "validation": "visual_interpretation",
     "clarification": "На Koorti 18 находятся три Optical transceiver и EDFA №1–6.",
-    "splitter_image": "codex-clipboard-e093e5f0-33b4-47be-a84d-b419e85b58c2.png"
+    "splitter_image": "codex-clipboard-e093e5f0-33b4-47be-a84d-b419e85b58c2.png",
+    "oismae_update_image": "codex-clipboard-41825f50-675e-4206-b2e2-f27374eac4fa.png"
   },
   "roots": [
     "koorti18_ot1",
@@ -242,6 +243,33 @@
       "site": "Õismäe 78",
       "number": 2,
       "evidence": "image_interpretation"
+    },
+    {
+      "id": "oismae78_edfa3",
+      "type": "edfa",
+      "label": "Õismäe 78 — EDFA №3",
+      "site": "Õismäe 78",
+      "number": 3,
+      "evidence": "oismae_update_image",
+      "placement": {
+        "anchor": "oismae78_edfa1_splitter",
+        "side": "right",
+        "distance": 50,
+        "offset_y": 80
+      }
+    },
+    {
+      "id": "ehitaja13",
+      "type": "edfa",
+      "label": "Ehitaja 13",
+      "site": "Ehitaja 13",
+      "number": null,
+      "evidence": "oismae_update_image",
+      "placement": {
+        "anchor": "oismae78_edfa2_splitter",
+        "side": "right",
+        "distance": 50
+      }
     },
     {
       "id": "mahtra9",
@@ -675,6 +703,40 @@
       "outputs": [
         null,
         "seebi36",
+        null
+      ]
+    },
+    {
+      "id": "oismae78_edfa1_splitter",
+      "type": "optical_splitter",
+      "label": "Õismäe 78 · Сплиттер после EDFA №1",
+      "site": "Õismäe 78",
+      "number": null,
+      "evidence": "oismae_update_image",
+      "placement": {
+        "anchor": "oismae78_edfa1",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        "vilde92",
+        "oismae78_edfa3"
+      ]
+    },
+    {
+      "id": "oismae78_edfa2_splitter",
+      "type": "optical_splitter",
+      "label": "Õismäe 78 · Сплиттер после EDFA №2",
+      "site": "Õismäe 78",
+      "number": null,
+      "evidence": "oismae_update_image",
+      "placement": {
+        "anchor": "oismae78_edfa2",
+        "side": "right"
+      },
+      "outputs": [
+        null,
+        "ehitaja13",
         null
       ]
     },
@@ -1184,6 +1246,46 @@
       "type": "signal_path",
       "source_branch": null,
       "evidence": "splitter_image_interpretation"
+    },
+    {
+      "id": "e061",
+      "source": "oismae78_edfa1",
+      "target": "oismae78_edfa1_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "oismae_update_image"
+    },
+    {
+      "id": "e062",
+      "source": "oismae78_edfa1_splitter",
+      "target": "oismae78_edfa3",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "oismae_update_image"
+    },
+    {
+      "id": "e063",
+      "source": "oismae78_edfa1_splitter",
+      "target": "vilde92",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "oismae_update_image"
+    },
+    {
+      "id": "e064",
+      "source": "oismae78_edfa2",
+      "target": "oismae78_edfa2_splitter",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "oismae_update_image"
+    },
+    {
+      "id": "e065",
+      "source": "oismae78_edfa2_splitter",
+      "target": "ehitaja13",
+      "type": "signal_path",
+      "source_branch": null,
+      "evidence": "oismae_update_image"
     }
   ]
 }
