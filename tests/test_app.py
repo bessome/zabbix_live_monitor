@@ -353,6 +353,24 @@ class AppTests(unittest.TestCase):
             self.assertEqual(self.client.get(path.replace("nelgi31", "vilde92")).json(), {"amplifiers": []})
             self.assertEqual(api.call_count, 1)
 
+    def test_edfa_list_and_tree_link_hosts_to_topology_nodes(self):
+        self.login()
+        names = ["EDFA 1 - Koorti 18", "EDFA 1 - Koorti 18 backup",
+                 "Oismae 78 - EDFA 2", "Nelgi 31", "Vilde 92 - other site"]
+        rows = [{"id": str(index), "name": name, "technical_name": "", "address": "192.0.2.1"}
+                for index, name in enumerate(names, 1)]
+        with (patch.object(self.devices, "host_rows", return_value=rows),
+              patch.object(self.devices, "edfa_levels", return_value={})):
+            for view in ("list", "tree"):
+                response = self.client.get("/api/devices/EDFA", params={"view": view})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual({row["id"]: row["edfa_node_id"] for row in response.json()["devices"]
+                                  if "edfa_node_id" in row},
+                                 {"3": "oismae78_edfa2", "4": "nelgi31", "5": "vilde92"})
+                filtered = self.client.get("/api/devices/EDFA",
+                                           params={"view": view, "ids": "1"}).json()["devices"]
+                self.assertNotIn("edfa_node_id", filtered[0])
+
     def test_edfa_topology_links_only_unambiguous_hosts_and_keeps_all_edges(self):
         path = "/api/devices/EDFA?view=topology&q=unknown&per_page=25"
         self.assertEqual(self.client.get(path).status_code, 401)

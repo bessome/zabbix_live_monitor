@@ -369,6 +369,17 @@ async def devices_api(request: Request, category: str, q: str = "",
     rows = [{**row, "display_name": device_display_name(
         row.get("name"), row.get("address"), row.get("mac_address"))}
             for row in rows]
+    if category == "EDFA" and rows:
+        try:
+            topology = await asyncio.to_thread(load_topology)
+        except (OSError, ValueError):
+            topology = None
+        if topology:
+            nodes_by_host = {device["id"]: node_id for node_id, device
+                             in match_devices(topology["nodes"], rows).items()}
+            for row in rows:
+                if row["id"] in nodes_by_host:
+                    row["edfa_node_id"] = nodes_by_host[row["id"]]
     query = normalize_device_search(q.strip()[:100])
     if selected_ids is not None:
         rows = [row for row in rows if row["id"] in selected_ids]

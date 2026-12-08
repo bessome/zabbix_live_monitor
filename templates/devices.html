@@ -436,6 +436,9 @@ function deviceRow(device, inTree = false) {
   nameRow.appendChild(select);
   tr.nameLink = deviceLink(device);
   nameRow.append(availabilityIndicator(device.availability), tr.nameLink);
+  if (topology && device.edfa_node_id) {
+    nameRow.append(topology.amplifierButton(device.edfa_node_id, device.display_name || device.name, true));
+  }
   if (inTree && device.edfa_editable) {
     const edfaLink = document.createElement("a");
     edfaLink.href = "/devices/TV_Amplifires/" + encodeURIComponent(device.id) + "/edfa";
@@ -675,6 +678,7 @@ async function refresh() {
       document.getElementById("updated").textContent = displayTime.format(new Date(data.updated_at * 1000));
       return;
     }
+    topology?.loadAmplifiers();
     if (view === "tree") {
       renderTree(data.devices);
       status.textContent = "Устройств: " + data.total;
@@ -764,6 +768,7 @@ pageSize.addEventListener("change", () => { currentPage = 1; refresh(); });
 viewButtons.forEach(button => button.addEventListener("click", () => {
   if (view === button.dataset.deviceView || !allowedViews.includes(button.dataset.deviceView)) return;
   clearTimeout(timer);
+  topology?.closeAmplifiers(false);
   view = button.dataset.deviceView;
   amplifierSort = "name:asc";
   branchSorts.clear();

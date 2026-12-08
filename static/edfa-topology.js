@@ -12,6 +12,8 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
   const selectedNode = section.querySelector("#topology-selected-node");
   const clearSelection = section.querySelector("#topology-clear-selection");
   const amplifierPanel = section.querySelector("#topology-amplifiers");
+  const amplifierWorkspace = amplifierPanel.parentElement;
+  const deviceList = section.parentElement;
   const amplifierTitle = amplifierPanel.querySelector("h3");
   const amplifierClose = amplifierPanel.querySelector("#topology-amplifiers-close");
   const amplifierStatus = amplifierPanel.querySelector("#topology-amplifiers-status");
@@ -77,6 +79,7 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
   let topologyError = "";
   let selectedId = null;
   let amplifierNode = null;
+  let amplifierTrigger = null;
   let amplifierRequest = null;
   let amplifierDevices = [];
   let amplifierOrder = 0;
@@ -126,8 +129,8 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
   });
   document.addEventListener("fullscreenchange", syncFullscreen);
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && amplifierNode && !section.hidden) {
-      showAmplifiers(null);
+    if (event.key === "Escape" && amplifierNode) {
+      closeAmplifiers();
       return;
     }
     if (event.key === "Escape" && stage.classList.contains("topology-expanded")) {
@@ -203,7 +206,7 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
   });
 
   function setEditing(active) {
-    if (active && amplifierNode) showAmplifiers(null, false);
+    if (active) closeAmplifiers(false);
     finishEdgeClick(false);
     lastPointClick = null;
     draftPositions = active ? Object.fromEntries(Object.entries(savedPositions)
@@ -1208,20 +1211,33 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
     button.setAttribute("aria-expanded", String(expanded));
   }
 
-  function showAmplifiers(id, focus = true) {
-    const previous = cards.get(amplifierNode)?.amplifierButton;
+  function closeAmplifiers(focus = true) {
+    if (!amplifierNode) return;
     amplifierRequest?.abort();
     amplifierRequest = null;
-    amplifierNode = id;
-    syncAmplifierButton(previous, false);
-    amplifierPanel.hidden = !id;
-    if (!id) {
-      if (focus) previous?.focus({preventScroll: true});
-      return;
+    const buttons = [...deviceList.querySelectorAll(".topology-amplifier-toggle[aria-expanded='true']")];
+    for (const button of buttons) syncAmplifierButton(button, false);
+    amplifierPanel.hidden = true;
+    if (focus) {
+      const target = amplifierTrigger?.isConnected ? amplifierTrigger
+        : buttons.find(button => button.getClientRects().length);
+      target?.focus({preventScroll: true});
     }
-    const card = cards.get(id);
-    syncAmplifierButton(card.amplifierButton, true);
-    amplifierTitle.textContent = card.nodeLabel;
+    amplifierTrigger = null;
+    amplifierNode = null;
+  }
+
+  function showAmplifiers(id, label, button, inCatalogue) {
+    closeAmplifiers(false);
+    amplifierNode = id;
+    amplifierTrigger = button;
+    for (const trigger of deviceList.querySelectorAll(".topology-amplifier-toggle")) {
+      if (trigger.dataset.edfaNode === id) syncAmplifierButton(trigger, true);
+    }
+    amplifierPanel.classList.toggle("topology-amplifiers-catalogue", inCatalogue);
+    (inCatalogue ? deviceList : amplifierWorkspace).append(amplifierPanel);
+    amplifierPanel.hidden = false;
+    amplifierTitle.textContent = label;
     amplifierOrder = 0;
     amplifierDevices = [];
     paintAmplifiers();
@@ -1254,11 +1270,27 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
     }
   }
 
-  amplifierClose.addEventListener("click", () => showAmplifiers(null));
+  amplifierClose.addEventListener("click", () => closeAmplifiers());
   amplifierSort.addEventListener("click", () => {
     amplifierOrder = amplifierOrder > 0 ? -1 : 1;
     paintAmplifiers();
   });
+
+  function amplifierButton(id, label, inCatalogue = false) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "topology-amplifier-toggle";
+    button.dataset.edfaNode = id;
+    button.title = "TV-усилители";
+    button.setAttribute("aria-label", "TV-усилители: " + label);
+    button.setAttribute("aria-controls", amplifierPanel.id);
+    syncAmplifierButton(button, amplifierNode === id);
+    button.addEventListener("click", () => {
+      if (amplifierNode === id) closeAmplifiers();
+      else showAmplifiers(id, label, button, inCatalogue);
+    });
+    return button;
+  }
 
   function makeCard(node, device, outgoing = [], branch) {
     const card = document.createElement("article");
@@ -1294,16 +1326,7 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
       heading.insertBefore(button, card.favorite ?? null);
       button.addEventListener("click", () => toggleChain(node.id));
       if (node.type === "edfa") {
-        const amplifiers = document.createElement("button");
-        amplifiers.type = "button";
-        amplifiers.className = "topology-amplifier-toggle";
-        amplifiers.title = "TV-усилители";
-        amplifiers.setAttribute("aria-label", "TV-усилители: " + card.nodeLabel);
-        amplifiers.setAttribute("aria-controls", amplifierPanel.id);
-        syncAmplifierButton(amplifiers, amplifierNode === node.id);
-        amplifiers.addEventListener("click", () => showAmplifiers(amplifierNode === node.id ? null : node.id));
-        card.amplifierButton = amplifiers;
-        heading.append(amplifiers);
+        heading.append(amplifierButton(node.id, card.nodeLabel));
       }
       card.addEventListener("click", event => {
         if (draftPositions) event.preventDefault();
@@ -1431,7 +1454,7 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
     for (const node of data.nodes) updateCard(cards.get(node.id), node.device);
     for (const device of data.unplaced) updateCard(cards.get("zabbix:" + device.id), device);
     topologyError = data.error || "";
-    if (amplifierNode && !cards.has(amplifierNode)) showAmplifiers(null, false);
+    if (amplifierNode && !cards.has(amplifierNode)) closeAmplifiers(false);
     else loadAmplifiers();
     if (zoomMode !== "manual" && !draftPositions) fit();
   }
@@ -1449,5 +1472,5 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
     if (reveal && matches.length) matches[0].scrollIntoView({block: "nearest", inline: "nearest"});
     return [query ? "Совпадений: " + matches.length : "", topologyError].filter(Boolean).join(" · ");
   }
-  return {section, render, search};
+  return {section, render, search, amplifierButton, closeAmplifiers, loadAmplifiers};
 }

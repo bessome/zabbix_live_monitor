@@ -85,10 +85,17 @@ html[data-theme="dark"] #edfa-topology {
   max-height: min(65vh, calc(100% - 16px));
   overflow: auto;
   padding: 8px 10px;
-  background: var(--topology-card);
-  border: 1px solid var(--topology-border);
+  background: var(--topology-card, Field);
+  border: 1px solid var(--topology-border, #8797a8);
   border-radius: 6px;
   box-shadow: 0 4px 16px #0003;
+}
+.topology-amplifiers-catalogue {
+  position: fixed;
+  top: 16px;
+  right: max(8px, calc((100vw - 1200px) / 2));
+  z-index: 20;
+  max-height: 65vh;
 }
 .topology-amplifiers-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .topology-amplifiers-heading h3 { margin: 0; font-size: 15px; }
@@ -276,7 +283,7 @@ html:not([data-theme="dark"]) .topology-card[data-level-state="warning"] a { col
 .topology-canvas .topology-card[data-kind="edfa"] .topology-card-heading { font-size: 16px; }
 .topology-card-heading .favorite-toggle { flex: none; padding: 0 2px; }
 .topology-card-heading .topology-chain-toggle,
-.topology-card-heading .topology-amplifier-toggle {
+.topology-amplifier-toggle {
   flex: none;
   padding: 1px 3px;
   background: transparent;
@@ -285,6 +292,8 @@ html:not([data-theme="dark"]) .topology-card[data-level-state="warning"] a { col
   line-height: 1;
 }
 .topology-card-heading .topology-chain-toggle { margin-left: auto; }
+.device-name-row .topology-amplifier-toggle:hover,
+.device-name-row .topology-amplifier-toggle[aria-expanded="true"] { background: #1662a0; color: #fff; }
 .topology-card-heading .topology-chain-toggle:hover,
 .topology-card-heading .topology-chain-toggle[aria-pressed="true"],
 .topology-card-heading .topology-amplifier-toggle:hover,
