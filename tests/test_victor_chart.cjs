@@ -18,7 +18,7 @@ function chart(width = 1300, timezone = 'Europe/Tallinn', fromList = false) {
     append(...items) {this.children.push(...items);},
     appendChild(item) {this.children.push(item);}});
   for (const name of ['victor-dialog','victor-title','victor-close','victor-canvas','victor-status','victor-legend',
-    ...(fromList ? ['rows'] : ['modem-monitor', 'victor-open'])]) nodes.set(name, node());
+    ...(fromList ? ['device-list'] : ['modem-monitor', 'victor-open'])]) nodes.set(name, node());
   const dialog = nodes.get('victor-dialog');
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; dialog.listeners.close(); };
@@ -45,10 +45,10 @@ function data(period, span) {
     label: 'US', points: [{time: to - span, value: 45.123456}, {time: to, value: 46}]}]};
 }
 
-test('list chart opens for the selected modem and aborts the previous request on close', async () => {
+test('row chart opens for the selected modem and aborts the previous request on close', async () => {
   const c = chart(1300, 'Europe/Tallinn', true);
-  const click = (id, name) => c.nodes.get('rows').listeners.click({target: {
-    closest: selector => selector === '.modem-list-graph' ? {dataset: {hostId: id, deviceName: name}} : null
+  const click = (id, name) => c.nodes.get('device-list').listeners.click({target: {
+    closest: selector => selector === '.modem-row-graph' ? {dataset: {hostId: id, deviceName: name}} : null
   }});
   click('41', 'Modem A');
   assert.equal(c.nodes.get('victor-dialog').open, true);

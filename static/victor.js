@@ -267,8 +267,8 @@
     scheduleRefresh();
   }
   open?.addEventListener("click", () => openChart(root.dataset.hostId));
-  document.getElementById("rows")?.addEventListener("click", event => {
-    const graph = event.target.closest(".modem-list-graph");
+  document.getElementById("device-list")?.addEventListener("click", event => {
+    const graph = event.target.closest(".modem-row-graph");
     if (graph) openChart(graph.dataset.hostId, graph.dataset.deviceName);
   });
   for (const button of buttons) {

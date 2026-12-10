@@ -21,7 +21,7 @@
   <button id="edfa-bulk-open" type="button" hidden disabled>Назначить EDFA выбранным</button>
 </div>
 {% endif %}
-<div class="table-wrap"><table class="device-table device-metric-table{{ ' amplifier-table' if category == 'TV_Amplifires' else '' }}"><thead><tr id="device-list-headings"><th class="device-favorite-cell{{ ' modem-list-actions' if category == 'Modems' else '' }}" aria-label="{{ 'График 2 и избранное' if category == 'Modems' else 'Избранное' }}" title="Избранное">☆</th></tr></thead>
+<div class="table-wrap"><table class="device-table device-metric-table{{ ' amplifier-table' if category == 'TV_Amplifires' else '' }}"><thead><tr id="device-list-headings"><th class="device-favorite-cell{{ ' modem-row-actions' if category == 'Modems' else '' }}" aria-label="{{ 'График 2 и избранное' if category == 'Modems' else 'Избранное' }}" title="Избранное">☆</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
 <div id="device-tree" class="device-tree" hidden></div>
 {% if category == 'EDFA' %}
@@ -532,12 +532,12 @@ function deviceRow(device, inTree = false) {
       ? device : summaryCache.get(String(device.id))?.summary);
   const favoriteCell = document.createElement("td");
   favoriteCell.className = "device-favorite-cell";
-  if (category === "Modems" && !inTree) {
-    tr.classList.add("modem-list-row");
-    favoriteCell.classList.add("modem-list-actions");
+  if (category === "Modems") {
+    tr.classList.add("modem-row-with-actions");
+    favoriteCell.classList.add("modem-row-actions");
     const graph = document.createElement("button");
     graph.type = "button";
-    graph.className = "modem-list-graph";
+    graph.className = "modem-row-graph";
     graph.dataset.hostId = device.id;
     graph.dataset.deviceName = tr.nameLink.textContent;
     graph.title = "График 2";
@@ -692,7 +692,8 @@ function renderTree(devices) {
         const favoritesHeading = document.createElement("th");
         favoritesHeading.className = "device-favorite-cell";
         favoritesHeading.textContent = "☆";
-        favoritesHeading.setAttribute("aria-label", "Избранное");
+        if (category === "Modems") favoritesHeading.classList.add("modem-row-actions");
+        favoritesHeading.setAttribute("aria-label", category === "Modems" ? "График 2 и избранное" : "Избранное");
         heading.appendChild(favoritesHeading);
         head.appendChild(heading);
         table.appendChild(head);
