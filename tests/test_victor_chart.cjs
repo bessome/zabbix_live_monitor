@@ -4,20 +4,24 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function chart(width = 1300, timezone = 'Europe/Tallinn') {
+function chart(width = 1300, timezone = 'Europe/Tallinn', fromList = false) {
   const labels = [];
   const nodes = new Map();
+  const requests = [];
   const context2d = new Proxy({}, {get: (target, key) => {
     if (key === 'measureText') return text => ({width: text.length * 6.6});
     if (key === 'fillText') return (text, x, y) => labels.push({text, x, y});
     return () => {};
   }});
-  const node = () => ({dataset: {}, style: {}, children: [], textContent: '',
-    addEventListener() {}, setAttribute() {}, replaceChildren() {},
+  const node = () => ({dataset: {}, style: {}, children: [], listeners: {}, textContent: '',
+    addEventListener(event, handler) {this.listeners[event] = handler;}, setAttribute() {}, replaceChildren() {},
     append(...items) {this.children.push(...items);},
     appendChild(item) {this.children.push(item);}});
-  for (const name of ['modem-monitor','victor-open','victor-dialog','victor-close',
-    'victor-canvas','victor-status','victor-legend']) nodes.set(name, node());
+  for (const name of ['victor-dialog','victor-title','victor-close','victor-canvas','victor-status','victor-legend',
+    ...(fromList ? ['rows'] : ['modem-monitor', 'victor-open'])]) nodes.set(name, node());
+  const dialog = nodes.get('victor-dialog');
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; dialog.listeners.close(); };
   const canvas = nodes.get('victor-canvas');
   canvas.clientWidth = width;
   canvas.clientHeight = 400;
@@ -25,12 +29,14 @@ function chart(width = 1300, timezone = 'Europe/Tallinn') {
   const sandbox = vm.createContext({
     document: {getElementById: key => nodes.get(key), querySelectorAll: () => [],
       documentElement: {dataset: {timezone}}, createElement: node},
-    window: {devicePixelRatio: 1, addEventListener() {}}, Intl,
+    window: {devicePixelRatio: 1, addEventListener() {}}, Intl, AbortController,
+    setInterval: () => 1, clearInterval() {},
+    fetch: (url, options) => new Promise(resolve => requests.push({url, options, resolve})),
   });
   const code = readFileSync(path.join(__dirname, '../static/victor.js'), 'utf8')
     .replace(/\}\)\(\);\s*$/, 'globalThis.chart = {timeTicks, format, draw, show, setPeriod(p) {period = p;}};})();');
   vm.runInContext(code, sandbox);
-  return {api: sandbox.chart, labels, nodes};
+  return {api: sandbox.chart, labels, nodes, requests};
 }
 
 function data(period, span) {
@@ -38,6 +44,29 @@ function data(period, span) {
   return {period, from: to - span, to, series: [{key: 'us', units: 'dBmV',
     label: 'US', points: [{time: to - span, value: 45.123456}, {time: to, value: 46}]}]};
 }
+
+test('list chart opens for the selected modem and aborts the previous request on close', async () => {
+  const c = chart(1300, 'Europe/Tallinn', true);
+  const click = (id, name) => c.nodes.get('rows').listeners.click({target: {
+    closest: selector => selector === '.modem-list-graph' ? {dataset: {hostId: id, deviceName: name}} : null
+  }});
+  click('41', 'Modem A');
+  assert.equal(c.nodes.get('victor-dialog').open, true);
+  assert.equal(c.nodes.get('victor-title').textContent, 'Modem A — Levels');
+  assert.equal(c.requests[0].url, '/api/devices/Modems/41/modem-overview/history?period=1h');
+  c.nodes.get('victor-close').listeners.click();
+  assert.equal(c.requests[0].options.signal.aborted, true);
+
+  click('42', 'Modem B');
+  assert.equal(c.nodes.get('victor-title').textContent, 'Modem B — Levels');
+  assert.equal(c.requests[1].url, '/api/devices/Modems/42/modem-overview/history?period=1h');
+  c.requests[0].resolve({ok: true, json: async () => data('1h', 3600)});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(c.nodes.get('victor-status').textContent, 'Загрузка истории Zabbix…');
+  c.requests[1].resolve({ok: true, json: async () => data('1h', 3600)});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(c.nodes.get('victor-status').textContent, /—/);
+});
 
 test('24h scale labels use full even hours and are denser than five labels', () => {
   const c = chart();

@@ -21,7 +21,7 @@
   <button id="edfa-bulk-open" type="button" hidden disabled>Назначить EDFA выбранным</button>
 </div>
 {% endif %}
-<div class="table-wrap"><table class="device-table device-metric-table{{ ' amplifier-table' if category == 'TV_Amplifires' else '' }}"><thead><tr id="device-list-headings"><th class="device-favorite-cell" aria-label="Избранное" title="Избранное">☆</th></tr></thead>
+<div class="table-wrap"><table class="device-table device-metric-table{{ ' amplifier-table' if category == 'TV_Amplifires' else '' }}"><thead><tr id="device-list-headings"><th class="device-favorite-cell{{ ' modem-list-actions' if category == 'Modems' else '' }}" aria-label="{{ 'График 2 и избранное' if category == 'Modems' else 'Избранное' }}" title="Избранное">☆</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
 <div id="device-tree" class="device-tree" hidden></div>
 {% if category == 'EDFA' %}
@@ -92,6 +92,8 @@
 <button id="last-page" type="button" aria-label="Последняя страница">»</button>
 </div></section>
 {% if category == 'Modems' %}
+{% set victor_title = 'График 2' %}
+{% include 'victor_dialog.html' %}
 <dialog id="cmts-search-dialog" class="cmts-search-dialog" aria-labelledby="cmts-search-title">
 <div class="cmts-dialog-head"><h2 id="cmts-search-title">Поиск модема на CMTS</h2><button type="button" id="cmts-search-close" aria-label="Закрыть">×</button></div>
 <form id="cmts-search-form" class="cmts-search-form">
@@ -530,6 +532,21 @@ function deviceRow(device, inTree = false) {
       ? device : summaryCache.get(String(device.id))?.summary);
   const favoriteCell = document.createElement("td");
   favoriteCell.className = "device-favorite-cell";
+  if (category === "Modems" && !inTree) {
+    tr.classList.add("modem-list-row");
+    favoriteCell.classList.add("modem-list-actions");
+    const graph = document.createElement("button");
+    graph.type = "button";
+    graph.className = "modem-list-graph";
+    graph.dataset.hostId = device.id;
+    graph.dataset.deviceName = tr.nameLink.textContent;
+    graph.title = "График 2";
+    graph.setAttribute("aria-label", "График 2: " + graph.dataset.deviceName);
+    graph.setAttribute("aria-haspopup", "dialog");
+    graph.setAttribute("aria-controls", "victor-dialog");
+    graph.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18M7 15l4-5 4 3 6-7"/></svg>';
+    favoriteCell.appendChild(graph);
+  }
   favoriteCell.appendChild(favoriteButton(device));
   tr.appendChild(favoriteCell);
   paintLiveRow(tr);

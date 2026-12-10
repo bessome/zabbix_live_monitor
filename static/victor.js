@@ -1,15 +1,14 @@
 (() => {
   const root = document.getElementById("modem-monitor");
-  if (!root) return;
   const open = document.getElementById("victor-open");
   const dialog = document.getElementById("victor-dialog");
+  if (!dialog) return;
+  const title = document.getElementById("victor-title");
   const close = document.getElementById("victor-close");
   const canvas = document.getElementById("victor-canvas");
   const status = document.getElementById("victor-status");
   const legend = document.getElementById("victor-legend");
   const buttons = [...document.querySelectorAll("#victor-periods button")];
-  const url = "/api/devices/" + encodeURIComponent(root.dataset.category)
-    + "/" + encodeURIComponent(root.dataset.hostId) + "/modem-overview/history";
   const timezone = document.documentElement.dataset.timezone;
   const timeFormat = new Intl.DateTimeFormat("ru-RU", {
     timeZone: timezone, day: "2-digit", month: "2-digit",
@@ -50,6 +49,7 @@
   const intervals = {"1h": 30000, "12h": 60000, "24h": 120000,
     "2d": 120000, "14d": 300000};
   let period = "1h";
+  let hostId;
   let latest = null;
   let controller = null;
   let timer = null;
@@ -227,17 +227,19 @@
     const active = new AbortController();
     controller = active;
     try {
+      const url = "/api/devices/Modems/" + encodeURIComponent(hostId) + "/modem-overview/history";
       const response = await fetch(url + "?period=" + encodeURIComponent(requestedPeriod),
         {credentials: "same-origin", cache: "no-store", signal: active.signal});
+      if (controller !== active) return;
       if (response.status === 401) {
         location.href = "/login";
         return;
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "История Zabbix недоступна");
-      if (dialog.open && period === requestedPeriod) show(data);
+      if (dialog.open && controller === active) show(data);
     } catch (error) {
-      if (error.name !== "AbortError" && dialog.open && period === requestedPeriod) {
+      if (error.name !== "AbortError" && dialog.open && controller === active) {
         status.textContent = error.message;
       }
     } finally {
@@ -250,7 +252,12 @@
     timer = setInterval(refresh, intervals[period]);
   }
 
-  open.addEventListener("click", () => {
+  function openChart(id, deviceName) {
+    if (dialog.open) return;
+    controller?.abort();
+    controller = null;
+    hostId = id;
+    if (deviceName) title.textContent = deviceName + " — Levels";
     latest = null;
     legend.replaceChildren();
     clearChart();
@@ -258,6 +265,11 @@
     dialog.showModal();
     refresh();
     scheduleRefresh();
+  }
+  open?.addEventListener("click", () => openChart(root.dataset.hostId));
+  document.getElementById("rows")?.addEventListener("click", event => {
+    const graph = event.target.closest(".modem-list-graph");
+    if (graph) openChart(graph.dataset.hostId, graph.dataset.deviceName);
   });
   for (const button of buttons) {
     button.addEventListener("click", () => {
@@ -278,6 +290,7 @@
   }
   close.addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
     clearInterval(timer);
     timer = null;
     if (controller) {

@@ -734,6 +734,14 @@ test('every list has separate value cells and the favorite action remains last',
       assert.equal(vm.runInContext('treeAmplifier.children.at(-1).className', page.context), 'device-favorite-cell');
     }
     if (category === 'Modems') {
+      const actions = vm.runInContext('renderedRow.children.at(-1).children', page.context);
+      assert.equal(actions[0].className, 'modem-list-graph');
+      assert.equal(actions[0].dataset.hostId, '42');
+      assert.equal(actions[0].title, 'График 2');
+      assert.match(actions[0].innerHTML, /<svg/);
+      assert.equal(actions[1].className, 'favorite-toggle');
+      assert.equal(vm.runInContext("deviceRow({id: '42', name: 'Device'}, true).children.at(-1).children.length",
+        page.context), 1);
       assert.equal(vm.runInContext('renderedRow.children[1].dataset.label', page.context), 'US Level');
       assert.equal(vm.runInContext('renderedRow.children[2].dataset.label', page.context), 'DS Level');
       assert.equal(vm.runInContext('renderedRow.children[3].dataset.label', page.context), 'DS SNR');
