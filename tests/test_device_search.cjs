@@ -240,6 +240,73 @@ test('tree view and expanded groups survive navigation', async () => {
   assert.equal(returned.element('device-tree').hidden, false);
 });
 
+test('refresh preserves manually collapsed search branches until the query changes', async () => {
+  const storage = new Map([['zabbix-device-search:1:VOIP', JSON.stringify({
+    query: 'Tartu 32', view: 'tree', openGroups: ['Tallinn']
+  })]]);
+  const page = loadPage(storage);
+  await flush();
+  vm.runInContext(`
+    const groups = new Map();
+    function treeElement(tag) {
+      return {
+        tag, dataset: {}, children: [], listeners: {},
+        get rows() { return this.children; },
+        addEventListener(event, handler) { this.listeners[event] = handler; },
+        appendChild(child) { this.children.push(child); },
+        append(...children) { this.children.push(...children); },
+        replaceChildren(...children) { this.children = children; },
+        setAttribute() {}, closest() { return this; }
+      };
+    }
+    document.createElement = treeElement;
+    document.createDocumentFragment = () => treeElement('fragment');
+    tree.replaceChildren = function indexBranches(fragment) {
+      for (const child of fragment.children) {
+        if (child.tag === 'details') groups.set(child.branchPath, child);
+        indexBranches(child);
+      }
+    };
+    deviceRow = () => treeElement('tr');
+    summaryCache.set('1', {at: Date.now(), summary: {}});
+    fetch = async () => ({ok: true, json: async () => ({
+      devices: [{id: '1', name: 'Tartu 32', groups: ['Tallinn/A', 'Tallinn/B']}],
+      total: 1, updated_at: 1700000000
+    })});
+    const branchIsOpen = path => groups.get(path).open;
+    const clickBranch = path => groups.get(path).children[0].listeners.click({preventDefault() {}});
+  `, page.context);
+  const periodic = page.intervals.find(item => item.ms === 15000);
+  const isOpen = path => vm.runInContext(`branchIsOpen('${path}')`, page.context);
+  const click = path => vm.runInContext(`clickBranch('${path}')`, page.context);
+  const refreshTree = async () => { periodic.handler(); await flush(); };
+
+  await refreshTree();
+  assert.equal(isOpen('Tallinn/A'), true);
+  assert.equal(isOpen('Tallinn/B'), true);
+  click('Tallinn/A');
+  await refreshTree();
+  assert.equal(isOpen('Tallinn/A'), false);
+  assert.equal(isOpen('Tallinn/B'), true);
+  click('Tallinn/A');
+  await refreshTree();
+  assert.equal(isOpen('Tallinn/A'), true);
+  click('Tallinn/A');
+  click('Tallinn');
+  await refreshTree();
+  assert.equal(isOpen('Tallinn'), false);
+  assert.deepEqual(JSON.parse(storage.get('zabbix-device-search:1:VOIP')).closedSearchGroups,
+    ['Tallinn/A', 'Tallinn']);
+
+  for (const [query, open] of [['Tartu 32 ', false], ['Tartu 33', true], ['', false]]) {
+    page.element('search').value = query;
+    page.element('search').listeners.input();
+    await refreshTree();
+    assert.equal(isOpen('Tallinn/A'), open);
+    assert.equal(isOpen('Tallinn'), query === 'Tartu 32 ' ? false : true);
+  }
+});
+
 test('invalid or unavailable session storage does not prevent loading devices', async () => {
   for (const value of ['{broken', '{"page":-2,"pageSize":"7","query":42,"view":"other"}']) {
     const page = loadPage(new Map([['zabbix-device-search:1:VOIP', value]]));

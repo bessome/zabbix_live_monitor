@@ -156,6 +156,7 @@ try {
   if (allowedViews.includes(savedView)) view = savedView;
 } catch (_) {}
 const openGroups = new Set();
+const closedSearchGroups = new Set();
 const branchSorts = new Map();
 const displayTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: document.documentElement.dataset.timezone,
@@ -215,13 +216,17 @@ try {
     if (Array.isArray(saved.openGroups)) {
       saved.openGroups.filter(group => typeof group === "string").forEach(group => openGroups.add(group));
     }
+    if (search.value.trim() && Array.isArray(saved.closedSearchGroups)) {
+      saved.closedSearchGroups.filter(group => typeof group === "string").forEach(group => closedSearchGroups.add(group));
+    }
   }
 } catch (_) {}
+let treeSearchQuery = search.value.trim();
 function saveSearch() {
   try {
     sessionStorage.setItem(searchStorageKey, JSON.stringify({
       query: search.value, page: currentPage, pageSize: pageSize.value,
-      view, openGroups: [...openGroups]
+      view, openGroups: [...openGroups], closedSearchGroups: [...closedSearchGroups]
     }));
   } catch (_) {}
 }
@@ -587,6 +592,7 @@ function sortedBranchDevices(devices, spec) {
   });
 }
 function renderTree(devices) {
+  const query = treeSearchQuery;
   const root = {children: new Map(), devices: []};
   for (const device of devices) {
     for (const group of new Set(device.groups?.length ? device.groups : ["Без группы"])) {
@@ -617,18 +623,21 @@ function renderTree(devices) {
       const groupPath = path ? path + "/" + name : name;
       const details = document.createElement("details");
       details.className = "device-tree-group";
-      details.open = Boolean(search.value.trim()) || openGroups.has(groupPath);
+      details.open = query ? !closedSearchGroups.has(groupPath) : openGroups.has(groupPath);
       details.branchPath = groupPath;
       const sortButtons = [];
-      details.addEventListener("toggle", () => {
-        if (!search.value.trim()) {
-          if (details.open) openGroups.add(groupPath);
-          else openGroups.delete(groupPath);
+      const summary = document.createElement("summary");
+      summary.addEventListener("click", event => {
+        event.preventDefault();
+        details.open = !details.open;
+        if (query === treeSearchQuery) {
+          const groups = query ? closedSearchGroups : openGroups;
+          if (query ? !details.open : details.open) groups.add(groupPath);
+          else groups.delete(groupPath);
           saveSearch();
         }
         if (details.open) details.loadSummaries();
       });
-      const summary = document.createElement("summary");
       const title = document.createElement("span");
       title.textContent = name;
       const count = document.createElement("span");
@@ -812,6 +821,11 @@ next.addEventListener("click", () => goTo(currentPage + 1));
 last.addEventListener("click", () => goTo(lastPage));
 let timer;
 search.addEventListener("input", () => {
+  const query = search.value.trim();
+  if (query !== treeSearchQuery) {
+    treeSearchQuery = query;
+    closedSearchGroups.clear();
+  }
   if (view === "topology") {
     saveSearch();
     status.textContent = topology.search(search.value);
