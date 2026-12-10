@@ -469,6 +469,39 @@ class AppTests(unittest.TestCase):
         self.assertEqual(unavailable["edges"], data["edges"])
         self.assertTrue(all(node["device"] is None for node in unavailable["nodes"]))
 
+    def test_edfa_sync_keeps_maardu_and_loo_addresses_separate(self):
+        import edfa_service_groups as edfa
+
+        data = {"version": 1, "branches": [
+            {"group": "EDFA_Maardu_Avar_2_1", "addresses": ["Maardu Avar 2"]},
+            {"group": "EDFA_Loo_Saha_1", "addresses": ["Loo Saha 1"]},
+        ]}
+        vlan = {"groupid": "49", "name": edfa.MAARDU_LOO_VLAN_GROUP}
+        discovered = {"groupid": "5", "name": "Discovered hosts"}
+        groups = [{"groupid": "247", "name": "Tallinn/amplifiers/EDFA_Maardu_Avar_2_1"},
+                  {"groupid": "246", "name": "Tallinn/amplifiers/EDFA_Loo_Saha_1"}]
+        rows = [
+            {"hostid": "1", "host": "Saha_1", "name": "Maardu_Avar_2", "hostgroups": [vlan, discovered]},
+            {"hostid": "2", "host": "Avar_2", "name": "Loo_Saha_1", "hostgroups": [vlan, discovered]},
+            {"hostid": "3", "host": "Maardu_Avar_2", "name": "Tallinn_Avar_2", "hostgroups": [discovered]},
+        ]
+        verified = [{**host, "hostgroups": [*host["hostgroups"], group]}
+                    for host, group in zip(rows, groups)]
+        replies = {"hostgroup.get": groups, "hostgroup.massadd": {}, "hostgroup.massremove": {}}
+        host_reads = iter((rows, verified))
+        with (patch.object(edfa, "category_filter", return_value=("template", ["85"])),
+              patch.object(edfa, "zabbix_call",
+                           side_effect=lambda method, *args, **kwargs: next(host_reads)
+                           if method == "host.get" else replies[method]) as api):
+            plan = edfa.build_plan(edfa.parse_map(json.dumps(data)))
+            self.assertEqual([branch["add"] for branch in plan["branches"]], [["1"], ["2"]])
+            self.assertEqual([branch["remove_vlan"] for branch in plan["branches"]],
+                             [{"1": ["49"]}, {"2": ["49"]}])
+            self.assertEqual(edfa.apply_plan(plan), (0, 2))
+            self.assertEqual(api.call_args.args,
+                             ("hostgroup.massremove", {"groupids": ["49"], "hostids": ["1", "2"]}))
+        self.assertFalse(edfa.is_tallinn_amplifier(verified[0]["name"], [groups[0]["name"]]))
+
     def test_edfa_address_import_and_zabbix_group_sync(self):
         import edfa_service_groups
 

@@ -14,6 +14,8 @@ GROUP_PREFIX = "Tallinn/amplifiers/"
 MAX_UPLOAD_BYTES = 256 * 1024
 GROUP_NAME = re.compile(r"EDFA_[a-z0-9]+(?:_[a-z0-9]+)*", re.I | re.ASCII)
 TALLINN_VLAN_GROUP = re.compile(r"Tallinn/[^/]*\b(?:vlan|vl?)\d+[^/]*-amplifyers", re.I)
+MAARDU_LOO_VLAN_GROUP = "Maardu/vlan75-maardu-loo-amplifyers"
+REMOTE_LOCALITY = re.compile(r"^(maardu|loo) ")
 BUILDING = re.compile(r"^(?:tallinn\s+)?([a-z][a-z ]*?)\s*(\d+[a-z]?(?:/\d+[a-z]?)?)(?=$|[\s:,(])")
 _catalog_lock = RLock()
 
@@ -29,15 +31,30 @@ def building_key(value, exact=False):
 
 
 def host_buildings(name, technical_name):
-    return {key for value in (name, technical_name)
+    keys = {key for value in (name, technical_name)
             for part in re.split(r"\s+/\s+|(?<=_)/(?=_)", value)
             if (key := building_key(part))}
+    locality = REMOTE_LOCALITY.match(normalize_device_search(name))
+    if locality:
+        return {key for key in keys if key[0].startswith(locality[0])}
+    return {key for key in keys if not REMOTE_LOCALITY.match(key[0])}
 
 
 def is_tallinn_amplifier(name, groups):
     normalized = normalize_device_search(name)
-    return not re.search(r"\bedfa(?:\b|\d)", normalized) and (
+    return not REMOTE_LOCALITY.match(normalized) and not re.search(r"\bedfa(?:\b|\d)", normalized) and (
         normalized.startswith("tallinn ") or any(group.startswith("Tallinn/") for group in groups))
+
+
+def is_edfa_amplifier(name, groups):
+    normalized = normalize_device_search(name)
+    if re.search(r"\bedfa(?:\b|\d)", normalized):
+        return False
+    return bool(REMOTE_LOCALITY.match(normalized)) or is_tallinn_amplifier(name, groups)
+
+
+def _is_amplifier_vlan_group(name):
+    return bool(TALLINN_VLAN_GROUP.fullmatch(name)) or name.casefold() == MAARDU_LOO_VLAN_GROUP.casefold()
 
 
 def _is_edfa_group(name):
@@ -106,17 +123,25 @@ def load_map():
     return parse_map(raw) if raw else None
 
 
-def _tallinn_hosts(host_id=None):
+def _tv_amplifier_hosts(host_id=None):
     mode, ids = category_filter("TV_Amplifires")
     if not ids:
         raise RuntimeError("Задайте фильтр категории TV_Amplifires в настройках.")
-    hosts = zabbix_call("host.get", {
+    return zabbix_call("host.get", {
         "output": ["hostid", "host", "name"],
         "selectHostGroups": ["groupid", "name"],
         **({"hostids": [host_id]} if host_id is not None else {}),
         "groupids" if mode == "group" else "templateids": ids,
     }, timeout=20)
-    return [host for host in hosts if is_tallinn_amplifier(
+
+
+def _tallinn_hosts(host_id=None):
+    return [host for host in _tv_amplifier_hosts(host_id) if is_tallinn_amplifier(
+        host["name"], [group["name"] for group in host["hostgroups"]])]
+
+
+def _edfa_hosts(host_id=None):
+    return [host for host in _tv_amplifier_hosts(host_id) if is_edfa_amplifier(
         host["name"], [group["name"] for group in host["hostgroups"]])]
 
 
@@ -140,6 +165,7 @@ def _addresses(data):
 def make_plan(data, hosts, groups):
     address_index = defaultdict(set)
     matches = {branch["group"]: {} for branch in data["branches"]}
+    vlan_memberships = defaultdict(dict)
     for branch, address, _, keys in _addresses(data):
         name = branch["group"]
         matches[name][address] = []
@@ -163,6 +189,10 @@ def make_plan(data, hosts, groups):
                 "id": str(host["hostid"]), "name": host["name"],
                 "assigned": (GROUP_PREFIX + name).casefold() in current,
             })
+        vlan_ids = sorted(str(group["groupid"]) for group in host["hostgroups"]
+                          if _is_amplifier_vlan_group(group["name"]))
+        if vlan_ids:
+            vlan_memberships[next(iter(names))][str(host["hostid"])] = vlan_ids
 
     branches = []
     for branch in data["branches"]:
@@ -172,14 +202,14 @@ def make_plan(data, hosts, groups):
         branches.append({"group": path, "create": path.casefold() not in groups,
                          "add": sorted({host["id"] for rows in addresses.values()
                                         for host in rows if not host["assigned"]}),
-                         "addresses": addresses})
+                         "addresses": addresses, "remove_vlan": vlan_memberships[name]})
     plan = {"branches": branches, "conflicts": conflicts}
     plan["digest"] = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
     return plan
 
 
 def build_plan(data):
-    return make_plan(data, _tallinn_hosts(), _group_ids())
+    return make_plan(data, _edfa_hosts(), _group_ids())
 
 
 def sync_saved_map(digest):
@@ -195,6 +225,7 @@ def sync_saved_map(digest):
 def apply_plan(plan):
     ids = _group_ids()
     created = added = 0
+    pending_vlan = {}
     try:
         for branch in plan["branches"]:
             name = branch["group"]
@@ -214,6 +245,26 @@ def apply_plan(plan):
                     "hosts": [{"hostid": hostid} for hostid in branch["add"]],
                 }, timeout=20)
                 added += len(branch["add"])
+            pending_vlan.update({host_id: (ids[key], vlan_ids)
+                                 for host_id, vlan_ids in branch.get("remove_vlan", {}).items()})
+        if pending_vlan:
+            hosts = zabbix_call("host.get", {
+                "hostids": sorted(pending_vlan), "output": ["hostid"],
+                "selectHostGroups": ["groupid"],
+            }, timeout=20)
+            memberships = {str(host["hostid"]): {str(group["groupid"]) for group in host["hostgroups"]}
+                           for host in hosts}
+            removals = defaultdict(list)
+            for host_id, (target_id, vlan_ids) in pending_vlan.items():
+                current = memberships.get(host_id, set())
+                if target_id not in current:
+                    raise RuntimeError(f"Не удалось подтвердить членство хоста {host_id} в группе EDFA.")
+                for vlan_id in current.intersection(vlan_ids):
+                    removals[vlan_id].append(host_id)
+            for vlan_id, host_ids in sorted(removals.items()):
+                zabbix_call("hostgroup.massremove", {
+                    "groupids": [vlan_id], "hostids": sorted(host_ids),
+                }, timeout=20)
     except RuntimeError as exc:
         raise RuntimeError(f"Создано групп: {created}. Добавлено хостов: {added}. {exc}") from exc
     return created, added
@@ -222,7 +273,7 @@ def apply_plan(plan):
 def _selected_host(hosts, host_id):
     host = next((row for row in hosts if str(row["hostid"]) == host_id), None)
     if host is None:
-        raise LookupError("Усилитель Tallinn не найден в категории TV_Amplifires.")
+        raise LookupError("Усилитель не найден в категории TV_Amplifires.")
     return host
 
 
@@ -238,7 +289,7 @@ def _address_choices(host, data):
 
 
 def assignment_options(host_id):
-    host = _selected_host(_tallinn_hosts(host_id), host_id)
+    host = _selected_host(_edfa_hosts(host_id), host_id)
     data = load_map() or {"branches": []}
     return {
         "host": host["name"], "addresses": _address_choices(host, data),
@@ -283,10 +334,10 @@ def assign_address(host_id, address, group_id):
 
 
 def bulk_assignment_options(host_ids):
-    hosts = {str(host["hostid"]): host for host in _tallinn_hosts()}
+    hosts = {str(host["hostid"]): host for host in _edfa_hosts()}
     data = load_map() or {"branches": []}
     if any(host_id not in hosts for host_id in host_ids):
-        raise LookupError("Один из выбранных TV-усилителей Tallinn не найден.")
+        raise LookupError("Один из выбранных TV-усилителей не найден.")
     return {
         "devices": [{"id": host_id, "name": hosts[host_id]["name"],
                      "addresses": _address_choices(hosts[host_id], data)} for host_id in host_ids],
@@ -296,16 +347,16 @@ def bulk_assignment_options(host_ids):
 
 def assign_addresses(addresses, group_id):
     with _catalog_lock:
-        hosts = _tallinn_hosts()
+        hosts = _edfa_hosts()
         hosts_by_id = {str(host["hostid"]): host for host in hosts}
         if not addresses:
             raise ValueError("Выберите хотя бы один TV-усилитель.")
         if any(host_id not in hosts_by_id for host_id in addresses):
-            raise LookupError("Один из выбранных TV-усилителей Tallinn не найден.")
+            raise LookupError("Один из выбранных TV-усилителей не найден.")
         groups = _edfa_groups()
         destination = next((group for group in groups if str(group["groupid"]) == group_id), None)
         if destination is None:
-            raise ValueError("Выберите существующую подгруппу EDFA в Tallinn.")
+            raise ValueError("Выберите существующую подгруппу EDFA.")
         data = load_map() or {"version": 1, "branches": []}
         for host_id, address in addresses.items():
             host = hosts_by_id[host_id]
@@ -335,7 +386,7 @@ def assign_addresses(addresses, group_id):
             for old_id in current - {group_id}:
                 removals[old_id].append(host_key)
             for group in row["hostgroups"]:
-                if TALLINN_VLAN_GROUP.fullmatch(group["name"]):
+                if _is_amplifier_vlan_group(group["name"]):
                     removals[str(group["groupid"])].append(host_key)
         if additions:
             zabbix_call("hostgroup.massadd", {"groups": [{"groupid": group_id}], "hosts": additions}, timeout=20)

@@ -1,7 +1,7 @@
-{% extends "base.html" %}{% block title %}Адреса EDFA Tallinn · Zabbix Live Monitoring{% endblock %}
+{% extends "base.html" %}{% block title %}Адреса EDFA · Zabbix Live Monitoring{% endblock %}
 {% block content %}
 <p><a href="/settings">← Настройки</a></p>
-<h1>Адреса EDFA Tallinn</h1>
+<h1>Адреса EDFA</h1>
 <section class="panel">
   <h2>Каталог адресов</h2>
   <form method="post" action="/settings/edfa-groups/sync">
@@ -27,10 +27,10 @@
 {% if plan %}
 <section class="panel" id="edfa-preview">
   <h2>Группы хостов Zabbix</h2>
-  <p>Адреса сопоставляются с хостами категории TV_Amplifires в Tallinn. Хосты добавляются в подгруппы <code>Tallinn/amplifiers</code>.</p>
+  <p>Сопоставление охватывает ТВ-усилители Tallinn, Maardu и Loo. В адресах Maardu и Loo указывайте населённый пункт, например <code>Maardu Avar 2</code> или <code>Loo Saha 1</code>.</p>
     {% for branch in plan.branches %}
       <details>
-        <summary>{{ branch.group }} · к добавлению {{ branch.add|length }}{% if branch.create %} · новая группа{% endif %}</summary>
+        <summary>{{ branch.group }} · к добавлению {{ branch.add|length }}{% if branch.remove_vlan %} · выход из VLAN-групп {{ branch.remove_vlan|length }}{% endif %}{% if branch.create %} · новая группа{% endif %}</summary>
         <ul>
           {% for address, hosts in branch.addresses.items() %}
             <li>{{ address }}{% if hosts %}
@@ -48,7 +48,7 @@
   <form method="post" action="/settings/edfa-groups/sync">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="digest" value="{{ plan.digest }}">
-    <button type="submit" id="edfa-sync-apply">Добавить в Zabbix</button>
+    <button type="submit" id="edfa-sync-apply">Применить в Zabbix</button>
   </form>
 </section>
 <script>

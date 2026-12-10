@@ -438,7 +438,7 @@ async def devices_api(request: Request, category: str, q: str = "",
     if view == "tree":
         favorite_ids = favorite_ids_for(user["id"])
         if category == "TV_Amplifires" and user["role"] == "admin":
-            rows = [{**row, "edfa_editable": edfa_service_groups.is_tallinn_amplifier(
+            rows = [{**row, "edfa_editable": edfa_service_groups.is_edfa_amplifier(
                 row["name"], row.get("groups", [])) and bool(edfa_service_groups.host_buildings(
                     row["name"], row.get("technical_name", "")))} for row in rows]
         return {"devices": [{**row, "favorite": row["id"] in favorite_ids,
