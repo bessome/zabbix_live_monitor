@@ -123,7 +123,8 @@ const metricColumns = category === "Modems"
   : category === "UPSs" ? [{key: "load", label: "Output Load L1", mobileLabel: "Load L1", path: ["ups_levels", "load"]},
      {key: "battery", label: "Battery Capacity", mobileLabel: "Battery", path: ["ups_levels", "battery"]},
      {key: "autonomy", label: "Autonomy", path: ["ups_levels", "autonomy"]},
-     {key: "ups_state", label: "Ups state", mobileLabel: "State", path: ["ups_levels", "ups_state"]}]
+     {key: "ups_state", label: "Ups state", mobileLabel: "State", path: ["ups_levels", "ups_state"]},
+     {key: "temperature", label: "Temperature", mobileLabel: "Temp.", path: ["ups_levels", "temperature"]}]
   : [{key: "description", label: "Описание", path: ["device_description"], text: true}];
 const sortableList = metricColumns.some(column => !column.text);
 const status = document.getElementById("status");
@@ -497,6 +498,8 @@ function deviceRow(device, inTree = false) {
       updateEdfaSelection();
     });
     nameRow.insertBefore(edfaSelect, select);
+  }
+  if (inTree && device.edfa_editable) {
     const edfaLink = document.createElement("a");
     edfaLink.href = "/devices/TV_Amplifires/" + encodeURIComponent(device.id) + "/edfa";
     edfaLink.className = "device-edfa-link";

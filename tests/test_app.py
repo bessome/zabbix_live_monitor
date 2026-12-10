@@ -248,7 +248,8 @@ class AppTests(unittest.TestCase):
         items = [item("1", "Output load L1", "3"), item("2", "Autonomy", "262", "min"),
                  item("3", "Battery Capacity", "100"), item("4", "Output load L2", "90"),
                  item("5", "Output load L10", "80"), item("6", "Autonomy alarm", "1", ""),
-                 item("7", "UPS state", "2", ""), item("8", "Ups state alarm", "1", "")]
+                 item("7", "UPS state", "2", ""), item("8", "Ups state alarm", "1", ""),
+                 item("9", "temperature", "24.6751", "°C"), item("10", "Temperature alarm", "1", "")]
         def api(method, params):
             self.assertEqual(method, "item.get")
             # Model the API's case-sensitive filter and case-insensitive search.
@@ -259,7 +260,11 @@ class AppTests(unittest.TestCase):
                 name.casefold() in entry["name"].casefold() for name in params["search"]["name"])]
         with patch("zabbix_service.zabbix_call", side_effect=api):
             levels = ups_levels(["42"])["42"]
-        self.assertEqual(set(levels), {"load", "battery", "autonomy", "ups_state"})
+        self.assertEqual(set(levels), {"load", "battery", "autonomy", "ups_state", "temperature"})
+        self.assertEqual(levels["temperature"], {
+            "id": "9", "label": "Temperature", "value": "24.6751", "raw_value": "24.6751",
+            "units": "°C", "state": "unrated", "value_type": "0", "lastclock": 100,
+        })
         self.assertEqual(levels["ups_state"]["value"], "2")
         self.assertEqual(levels["ups_state"]["label"], "Ups state")
         self.assertEqual(levels["ups_state"]["state"], "unrated")
@@ -279,16 +284,20 @@ class AppTests(unittest.TestCase):
                 "raw_value": "12.123456789", "units": "%", "value_type": "0"}
         state_item = {"id": "82", "label": "Ups state", "value": "5", "raw_value": "5",
                       "display_value": "Battery", "units": "", "value_type": "3"}
-        values = {"42": {"load": item, "ups_state": state_item}}
+        temperature = {"id": "83", "label": "Temperature", "value": "24.6751",
+                       "raw_value": "24.6751", "units": "°C", "value_type": "0"}
+        values = {"42": {"load": item, "ups_state": state_item, "temperature": temperature}}
         with (patch("routes_devices.host_rows", return_value=[device]),
               patch("routes_devices.ups_levels", return_value=values),
               patch("routes_devices.numeric_history", new_callable=AsyncMock,
                     return_value={"points": [{"time": 123, "value": 12.123456789}]}) as history):
-            self.assertEqual(self.client.get(path).json()["items"], [item, state_item])
+            self.assertEqual(self.client.get(path).json()["items"], [item, state_item, temperature])
             self.assertEqual(self.client.get("/api/devices/UPSs").json()["devices"][0]["ups_levels"], values["42"])
             self.assertEqual(self.client.get("/api/devices/UPSs/summaries?ids=42").json()["summaries"]["42"]["ups_levels"], values["42"])
             self.assertEqual(self.client.get(path + "/81/history?period=12h").json()["points"][0]["value"], 12.123456789)
             history.assert_awaited_once_with(item, "12h")
+            self.assertEqual(self.client.get(path + "/83/history?period=12h").status_code, 200)
+            history.assert_awaited_with(temperature, "12h")
             self.assertEqual(self.client.get(path + "/99/history").status_code, 404)
             self.assertEqual(self.client.get(path + "/81/history?period=bad").status_code, 422)
             self.assertEqual(self.client.get(path.replace("/42/", "/99/")).status_code, 404)
@@ -1654,7 +1663,7 @@ class AppTests(unittest.TestCase):
         devices = [{"id": str(i), "name": f"Device {i:02}", "technical_name": f"device-{i}",
                     "address": f"192.0.2.{i}"} for i in range(1, 31)]
         for category, reader, kinds in [("EDFA", "edfa_levels", ("output", "input")),
-                                         ("UPSs", "ups_levels", ("load", "battery", "autonomy", "ups_state")),
+                                         ("UPSs", "ups_levels", ("load", "battery", "autonomy", "ups_state", "temperature")),
                                          ("Modems", "modem_list_levels", ("us", "ds", "ds_snr"))]:
             for kind in kinds:
                 levels = {str(i): {kind: {"value": "1", "raw_value": str(i / 10000)}}

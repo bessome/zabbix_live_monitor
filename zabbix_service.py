@@ -266,7 +266,7 @@ def ups_levels(host_ids):
 
     levels = _named_device_levels(host_ids, {
         "Output Load L1": "load", "Battery Capacity": "battery", "Autonomy": "autonomy",
-        "Ups state": "ups_state",
+        "Ups state": "ups_state", "Temperature": "temperature",
     }, state_for, case_insensitive=True)
     for metrics in levels.values():
         metric = metrics.get("ups_state")

@@ -24,7 +24,8 @@ function loadPage(storage, category = 'VOIP', user = '1', reply = null) {
     document: {
       createElement: () => ({dataset: {}, addEventListener() {}, setAttribute() {},
         closest() { return {setAttribute() {}}; }, appendChild(child) { child.parentElement = this; }}),
-      getElementById: element, querySelector: element, querySelectorAll: () => [],
+      getElementById: id => id.startsWith('edfa-bulk-') ? null : element(id),
+      querySelector: element, querySelectorAll: () => [],
       documentElement: {dataset: {timezone: 'Europe/Tallinn'}}
     },
     window: {addEventListener() {}, matchMedia: () => ({matches: false})},
@@ -83,7 +84,7 @@ test('column clicks sort the whole list but reopening defaults to name', async (
 
 test('all numeric columns sort only through headings and ignore saved sorting', async () => {
   for (const [category, keys] of [['EDFA', ['output', 'input']], ['Modems', ['us', 'ds', 'ds_snr']],
-    ['UPSs', ['load', 'battery', 'autonomy', 'ups_state']]]) {
+    ['UPSs', ['load', 'battery', 'autonomy', 'ups_state', 'temperature']]]) {
     for (const key of keys) {
       const storage = new Map();
       const page = loadPage(storage, category);
@@ -574,7 +575,8 @@ test('UPS columns preserve precision for sorting, display units, and isolate bat
     page.context.summary = {ups_levels: {
       load: {value: '12.123456789', units: '%', state: 'unrated'},
       battery: {value, state, units: '%'}, autonomy: {value: '600', units: 's', state: 'unrated'},
-      ups_state: {value: '5', display_value: 'Battery', state: 'unrated'}
+      ups_state: {value: '5', display_value: 'Battery', state: 'unrated'},
+      temperature: {value: '24.6751', units: 'C', state: 'unrated'}
     }};
     vm.runInContext('updateRowSummary(metricRow, {}, summary)', page.context);
     assert.equal(vm.runInContext("metricRow.metricCells.get('battery').cell.dataset.metricState", page.context), state);
@@ -582,6 +584,7 @@ test('UPS columns preserve precision for sorting, display units, and isolate bat
     assert.equal(vm.runInContext("metricRow.metricCells.get('load').value.textContent", page.context), '12.12 %');
     assert.equal(vm.runInContext("metricRow.metricCells.get('autonomy').value.textContent", page.context), '600 s');
     assert.equal(vm.runInContext("metricRow.metricCells.get('ups_state').value.textContent", page.context), 'Battery');
+    assert.equal(vm.runInContext("metricRow.metricCells.get('temperature').value.textContent", page.context), '24.68 C');
     assert.ok(!['critical', 'warning'].includes(vm.runInContext('metricRow.dataset.levelState', page.context)));
   }
   const order = vm.runInContext(`sortedBranchDevices([

@@ -354,7 +354,7 @@ async def devices_api(request: Request, category: str, q: str = "",
     elif category == "Modems":
         allowed_sorts.update(("us", "ds", "ds_snr"))
     elif category == "UPSs":
-        allowed_sorts.update(("load", "battery", "autonomy", "ups_state"))
+        allowed_sorts.update(("load", "battery", "autonomy", "ups_state", "temperature"))
     if sort_by not in allowed_sorts or sort_dir not in ("asc", "desc"):
         raise HTTPException(422, "Invalid sort parameters")
     if page < 1 or per_page not in (25, 50, 100, 250) or view not in ("list", "tree"):
@@ -853,7 +853,8 @@ async def ups_current(request: Request, category: str, host_id: str):
         levels = (await asyncio.to_thread(ups_levels, [host_id])).get(host_id, {})
     except RuntimeError as exc:
         return JSONResponse({"error": str(exc), "items": []}, status_code=503)
-    return JSONResponse({"items": [levels[key] for key in ("load", "battery", "autonomy", "ups_state") if key in levels],
+    return JSONResponse({"items": [levels[key] for key in ("load", "battery", "autonomy", "ups_state", "temperature")
+                                   if key in levels],
                          "updated_at": int(time.time())}, headers={"Cache-Control": "no-store"})
 
 
