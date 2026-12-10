@@ -14,6 +14,13 @@
 </div>
 <p id="status" aria-live="polite"></p>
 <div class="list-monitor-controls"><span id="list-monitor-status" role="status">Выберите до 5 устройств · Пинг: 1 с · Показатели: 5 с</span><button id="list-monitor-clear" type="button" hidden>Остановить опрос</button><label id="monitored-only-label" class="monitored-only-label" hidden><input id="monitored-only" type="checkbox">Опрашиваемые</label></div>
+{% if category == 'TV_Amplifires' and current_user.role == 'admin' %}
+<div id="edfa-bulk-controls" class="list-monitor-controls" hidden>
+  <button id="edfa-bulk-toggle" type="button" aria-pressed="false">Выбрать для EDFA</button>
+  <span id="edfa-bulk-count" role="status" hidden></span>
+  <button id="edfa-bulk-open" type="button" hidden disabled>Назначить EDFA выбранным</button>
+</div>
+{% endif %}
 <div class="table-wrap"><table class="device-table device-metric-table{{ ' amplifier-table' if category == 'TV_Amplifires' else '' }}"><thead><tr id="device-list-headings"><th class="device-favorite-cell" aria-label="Избранное" title="Избранное">☆</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
 <div id="device-tree" class="device-tree" hidden></div>
@@ -158,6 +165,41 @@ let lastPage = 1;
 let requestSequence = 0;
 let pendingRefreshes = 0;
 const monitoredIds = new Set();
+const edfaBulkControls = document.getElementById("edfa-bulk-controls");
+const edfaBulkToggle = document.getElementById("edfa-bulk-toggle");
+const edfaBulkOpen = document.getElementById("edfa-bulk-open");
+const edfaBulkCount = document.getElementById("edfa-bulk-count");
+const edfaSelectedIds = new Set();
+const edfaSelectionLimit = 250;
+let selectingEdfa = false;
+function updateEdfaSelection() {
+  if (!edfaBulkControls) return;
+  const active = selectingEdfa && view === "tree";
+  edfaBulkControls.hidden = view !== "tree";
+  edfaBulkToggle.textContent = active ? "Отменить выбор" : "Выбрать для EDFA";
+  edfaBulkToggle.setAttribute("aria-pressed", String(active));
+  edfaBulkCount.hidden = !active;
+  edfaBulkCount.textContent = "Выбрано: " + edfaSelectedIds.size + " / " + edfaSelectionLimit;
+  edfaBulkOpen.hidden = !active;
+  edfaBulkOpen.disabled = !edfaSelectedIds.size;
+  tree.querySelectorAll(".device-monitor-select").forEach(input => { input.hidden = active; });
+  tree.querySelectorAll(".device-edfa-select").forEach(input => {
+    input.hidden = !active;
+    input.checked = edfaSelectedIds.has(input.dataset.hostId);
+    input.disabled = !input.checked && edfaSelectedIds.size >= edfaSelectionLimit;
+  });
+}
+edfaBulkToggle?.addEventListener("click", () => {
+  selectingEdfa = !selectingEdfa;
+  if (!selectingEdfa) edfaSelectedIds.clear();
+  updateEdfaSelection();
+});
+edfaBulkOpen?.addEventListener("click", () => {
+  if (!edfaSelectedIds.size) return;
+  const params = new URLSearchParams();
+  edfaSelectedIds.forEach(id => params.append("id", id));
+  window.location.assign("/devices/TV_Amplifires/edfa/bulk?" + params.toString());
+});
 const liveValues = new Map();
 const monitorRequests = {ping: {inFlight: false, controller: null}, metrics: {inFlight: false, controller: null}};
 let monitorRevision = 0;
@@ -439,7 +481,22 @@ function deviceRow(device, inTree = false) {
   if (topology && device.edfa_node_id) {
     nameRow.append(topology.amplifierButton(device.edfa_node_id, device.display_name || device.name, true));
   }
-  if (inTree && device.edfa_editable) {
+  if (inTree && device.edfa_editable && edfaBulkControls) {
+    const edfaSelect = document.createElement("input");
+    const hostId = String(device.id);
+    edfaSelect.type = "checkbox";
+    edfaSelect.className = "device-edfa-select";
+    edfaSelect.dataset.hostId = hostId;
+    edfaSelect.setAttribute("aria-label", "Выбрать для EDFA: " + (device.display_name || device.name));
+    edfaSelect.hidden = !selectingEdfa;
+    edfaSelect.checked = edfaSelectedIds.has(hostId);
+    edfaSelect.disabled = !edfaSelect.checked && edfaSelectedIds.size >= edfaSelectionLimit;
+    edfaSelect.addEventListener("change", () => {
+      if (edfaSelect.checked && edfaSelectedIds.size < edfaSelectionLimit) edfaSelectedIds.add(hostId);
+      if (!edfaSelect.checked) edfaSelectedIds.delete(hostId);
+      updateEdfaSelection();
+    });
+    nameRow.insertBefore(edfaSelect, select);
     const edfaLink = document.createElement("a");
     edfaLink.href = "/devices/TV_Amplifires/" + encodeURIComponent(device.id) + "/edfa";
     edfaLink.className = "device-edfa-link";
@@ -641,6 +698,7 @@ function renderTree(devices) {
     return fragment;
   }
   tree.replaceChildren(branch(root, ""));
+  updateEdfaSelection();
   tree.querySelectorAll(".device-tree-group[open]").forEach(group => group.loadSummaries());
 }
 function applyView() {
@@ -651,6 +709,7 @@ function applyView() {
   document.querySelector("#device-list .list-monitor-controls").hidden = view === "topology";
   if (topology) topology.section.hidden = view !== "topology";
   viewButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.deviceView === view)));
+  updateEdfaSelection();
 }
 async function refresh() {
   pendingRefreshes++;

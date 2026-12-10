@@ -597,6 +597,56 @@ class AppTests(unittest.TestCase):
             result = self.client.get("/api/devices/TV_Amplifires?view=tree").json()["devices"]
             self.assertEqual([device["edfa_editable"] for device in result], [True, False])
 
+    def test_bulk_edfa_assignment_validates_all_addresses_and_moves_memberships(self):
+        import edfa_service_groups
+
+        self.login()
+        page = "/devices/TV_Amplifires/edfa/bulk?id=101&id=103"
+        collection = "/devices/TV_Amplifires"
+        group = {"groupid": "43", "name": "Tallinn/amplifiers/EDFA_NELGI_31"}
+        old = {"groupid": "42", "name": "Tallinn/amplifiers/EDFA_Mahtra_9"}
+        vlan = {"groupid": "50", "name": "Tallinn/la-mahtra9-vl21-vl74-amplifyers"}
+        discovered = {"groupid": "5", "name": "Discovered hosts"}
+        hosts = [
+            {"hostid": "101", "host": "", "name": "Tallinn_Mahtra_14", "hostgroups": [old, vlan, discovered]},
+            {"hostid": "102", "host": "", "name": "Tallinn_Mahtra_14_2pod", "hostgroups": [vlan, discovered]},
+            {"hostid": "103", "host": "", "name": "Tallinn_Mahtra_140", "hostgroups": [group, vlan]},
+            {"hostid": "104", "host": "", "name": "Tallinn_Mahtra_141", "hostgroups": [vlan]},
+        ]
+        replies = {"host.get": hosts, "hostgroup.get": [group, old],
+                   "hostgroup.massadd": {}, "hostgroup.massremove": {}}
+        with (patch.object(edfa_service_groups, "SETTING_KEY", "test_edfa_bulk_addresses"),
+              patch.object(edfa_service_groups, "category_filter", return_value=("template", ["85"])),
+              patch.object(edfa_service_groups, "zabbix_call",
+                           side_effect=lambda method, *args, **kwargs: replies[method]) as api):
+            tree_page = self.client.get(collection)
+            self.assertEqual(tree_page.status_code, 200)
+            self.assertIn('id="edfa-bulk-toggle"', tree_page.text)
+            self.assertIn('href="/static/pagination.css?', tree_page.text)
+            preview = self.client.get(page)
+            self.assertEqual(preview.status_code, 200)
+            self.assertIn('name="address_101"', preview.text)
+            self.assertIn('name="address_103"', preview.text)
+            self.assertNotIn('name="address_102"', preview.text)
+            self.assertEqual(self.client.get(page + "&id=999").status_code, 404)
+            form = {"csrf_token": self.token(page), "group_id": "43", "address_101": "Mahtra 14"}
+            self.assertEqual(self.client.post(page, data={**form, "csrf_token": ""}).status_code, 400)
+            response = self.client.post(page, data={**form, "address_103": "Mahtra 141"}, follow_redirects=False)
+            self.assertEqual(response.headers["location"], page)
+            self.assertFalse(any("mass" in call.args[0] for call in api.call_args_list))
+            self.assertIsNone(edfa_service_groups.load_map())
+            response = self.client.post(page, data={**form, "address_103": "Mahtra 140"}, follow_redirects=False)
+            self.assertEqual(response.headers["location"], collection)
+            self.assertEqual([call.args for call in api.call_args_list if "mass" in call.args[0]], [
+                ("hostgroup.massadd", {"groups": [{"groupid": "43"}],
+                                      "hosts": [{"hostid": "101"}, {"hostid": "102"}]}),
+                ("hostgroup.massremove", {"groupids": ["42"], "hostids": ["101"]}),
+                ("hostgroup.massremove", {"groupids": ["50"], "hostids": ["101", "102", "103"]}),
+            ])
+            self.assertEqual(edfa_service_groups.load_map()["branches"], [
+                {"group": "EDFA_NELGI_31", "addresses": ["Mahtra 14", "Mahtra 140"]},
+            ])
+
     def test_device_search_folds_latin_diacritics(self):
         normalize = self.zabbix.normalize_device_search
         self.assertEqual(normalize("Õ-Ä-Ö-Ü-Š-Ž-é"), "o a o u s z e")

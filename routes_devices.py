@@ -570,6 +570,46 @@ def amplifier_edfa_page(request: Request, host_id: str):
     return render(request, "amplifier_edfa.html", options=options)
 
 
+def _bulk_edfa_host_ids(request):
+    ids = list(dict.fromkeys(request.query_params.getlist("id")))
+    if not 1 <= len(ids) <= 250 or any(not host_id.isascii() or not host_id.isdecimal()
+                                       or len(host_id) > 20 for host_id in ids):
+        raise HTTPException(400, "Выберите от 1 до 250 TV-усилителей.")
+    return ids
+
+
+@router.get("/devices/TV_Amplifires/edfa/bulk")
+def bulk_amplifier_edfa_page(request: Request):
+    require_admin(request)
+    try:
+        options = edfa_service_groups.bulk_assignment_options(_bulk_edfa_host_ids(request))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return render(request, "amplifier_edfa_bulk.html", options=options)
+
+
+@router.post("/devices/TV_Amplifires/edfa/bulk")
+async def update_bulk_amplifier_edfa(request: Request):
+    require_admin(request)
+    form = await checked_form(request)
+    addresses = {host_id: str(form.get(f"address_{host_id}", ""))
+                 for host_id in _bulk_edfa_host_ids(request)}
+    try:
+        count = await asyncio.to_thread(edfa_service_groups.assign_addresses, addresses,
+                                        str(form.get("group_id", "")))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        add_message(request, str(exc), "error")
+        return RedirectResponse(f"{request.url.path}?{request.url.query}", status_code=303)
+    finally:
+        clear_caches()
+    add_message(request, f"Назначение EDFA сохранено. Усилителей по выбранным адресам: {count}.")
+    return RedirectResponse("/devices/TV_Amplifires", status_code=303)
+
+
 @router.post("/devices/TV_Amplifires/{host_id}/edfa")
 async def update_amplifier_edfa(request: Request, host_id: str):
     require_admin(request)

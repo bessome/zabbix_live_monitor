@@ -13,6 +13,7 @@ SETTING_KEY = "edfa_service_addresses"
 GROUP_PREFIX = "Tallinn/amplifiers/"
 MAX_UPLOAD_BYTES = 256 * 1024
 GROUP_NAME = re.compile(r"EDFA_[a-z0-9]+(?:_[a-z0-9]+)*", re.I | re.ASCII)
+TALLINN_VLAN_GROUP = re.compile(r"Tallinn/[^/]*\b(?:vlan|vl?)\d+[^/]*-amplifyers", re.I)
 BUILDING = re.compile(r"^(?:tallinn\s+)?([a-z][a-z ]*?)\s*(\d+[a-z]?(?:/\d+[a-z]?)?)(?=$|[\s:,(])")
 _catalog_lock = RLock()
 
@@ -278,18 +279,43 @@ def _move_catalog_address(data, address, group_name):
 
 
 def assign_address(host_id, address, group_id):
+    return assign_addresses({host_id: address}, group_id)
+
+
+def bulk_assignment_options(host_ids):
+    hosts = {str(host["hostid"]): host for host in _tallinn_hosts()}
+    data = load_map() or {"branches": []}
+    if any(host_id not in hosts for host_id in host_ids):
+        raise LookupError("Один из выбранных TV-усилителей Tallinn не найден.")
+    return {
+        "devices": [{"id": host_id, "name": hosts[host_id]["name"],
+                     "addresses": _address_choices(hosts[host_id], data)} for host_id in host_ids],
+        "groups": sorted(_edfa_groups(), key=lambda group: group["name"].casefold()),
+    }
+
+
+def assign_addresses(addresses, group_id):
     with _catalog_lock:
         hosts = _tallinn_hosts()
-        host = _selected_host(hosts, host_id)
+        hosts_by_id = {str(host["hostid"]): host for host in hosts}
+        if not addresses:
+            raise ValueError("Выберите хотя бы один TV-усилитель.")
+        if any(host_id not in hosts_by_id for host_id in addresses):
+            raise LookupError("Один из выбранных TV-усилителей Tallinn не найден.")
         groups = _edfa_groups()
         destination = next((group for group in groups if str(group["groupid"]) == group_id), None)
         if destination is None:
             raise ValueError("Выберите существующую подгруппу EDFA в Tallinn.")
         data = load_map() or {"version": 1, "branches": []}
-        if address not in _address_choices(host, data):
-            raise ValueError("Выберите адрес этого усилителя.")
+        for host_id, address in addresses.items():
+            host = hosts_by_id[host_id]
+            if address not in _address_choices(host, data):
+                raise ValueError(f"Выберите адрес усилителя «{host['name']}».")
         group_name = destination["name"][len(GROUP_PREFIX):]
-        keys = _move_catalog_address(data, address, group_name)
+        keys = set()
+        for address in addresses.values():
+            if building_key(address, exact=True) not in keys:
+                keys.update(_move_catalog_address(data, address, group_name))
         other_keys = {key for branch, _, _, spellings in _addresses(data)
                       if branch["group"].casefold() != group_name.casefold() for key in spellings}
         additions = []
@@ -308,6 +334,9 @@ def assign_address(host_id, address, group_id):
                 additions.append({"hostid": host_key})
             for old_id in current - {group_id}:
                 removals[old_id].append(host_key)
+            for group in row["hostgroups"]:
+                if TALLINN_VLAN_GROUP.fullmatch(group["name"]):
+                    removals[str(group["groupid"])].append(host_key)
         if additions:
             zabbix_call("hostgroup.massadd", {"groups": [{"groupid": group_id}], "hosts": additions}, timeout=20)
         for old_id, members in removals.items():

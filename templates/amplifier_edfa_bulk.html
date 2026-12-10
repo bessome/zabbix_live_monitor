@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% block title %}Назначить EDFA · Zabbix Live Monitoring{% endblock %}
+{% block content %}
+<p><a href="/devices/TV_Amplifires">← К дереву TV_Amplifiers</a></p>
+<h1>Назначить EDFA выбранным усилителям</h1>
+<section class="panel">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>EDFA
+      <select name="group_id" required>
+        <option value="">Выберите группу</option>
+        {% for group in options.groups %}
+        <option value="{{ group.groupid }}">{{ group.name|replace('Tallinn/amplifiers/', '') }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if not options.groups %}<p>В Tallinn/amplifiers нет подгрупп EDFA.</p>{% endif %}
+    <p>Назначение применяется ко всем TV-усилителям по выбранным адресам.</p>
+    {% for device in options.devices %}
+    {% if device.addresses %}
+    <label>{{ device.name }}
+      <select name="address_{{ device.id }}" required>
+        {% if device.addresses|length > 1 %}<option value="">Выберите адрес</option>{% endif %}
+        {% for address in device.addresses %}<option>{{ address }}</option>{% endfor %}
+      </select>
+    </label>
+    {% else %}
+    <p>{{ device.name }} — адрес не определён.</p>
+    {% endif %}
+    {% endfor %}
+    <button type="submit"{% if not options.groups or (options.devices|rejectattr('addresses')|list) %} disabled{% endif %}>Сохранить</button>
+  </form>
+</section>
+{% endblock %}
