@@ -136,7 +136,11 @@ class AppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.url.path, "/")
         self.assertIn("Добро пожаловать в Zabbix Live Monitoring!", response.text)
-        self.assertIn('<a class="brand" href="/">Zabbix Live Monitoring</a>', response.text)
+        self.assertRegex(
+            response.text,
+            r'<a class="brand" href="/">\s*<img src="/static/stv-logo-white\.png\?v=\d+"[^>]*alt="STV"[^>]*>'
+            r'\s*<span>Zabbix Live Monitoring</span></a>',
+        )
         header = response.text.split('<header class="site-header">', 1)[1].split("</header>", 1)[0]
         self.assertLess(header.index('action="/logout"'), header.index('class="settings-menu"'))
         self.assertIn('class="logout-button" aria-label="Выйти"', header)
@@ -159,6 +163,10 @@ class AppTests(unittest.TestCase):
         self.assertNotIn('href="http://', page.text)
         self.assertNotIn('src="http://', page.text)
         self.assertEqual(self.client.get("/static/style.css").status_code, 200)
+        self.assertRegex(page.text, r'src="/static/stv-logo-white\.png\?v=\d+"')
+        logo = self.client.get("/static/stv-logo-white.png")
+        self.assertEqual(logo.status_code, 200)
+        self.assertEqual(logo.headers["content-type"], "image/png")
         self.assertEqual(self.client.get("/static/view-mode.js").status_code, 200)
         self.assertEqual(self.client.get("/static/onu.css").status_code, 200)
         self.login()
@@ -1269,6 +1277,7 @@ class AppTests(unittest.TestCase):
             detail = self.client.get("/devices/VOIP/42")
             self.assertEqual(detail.status_code, 200)
             self.assertRegex(detail.text, r'href="/static/style\.css\?v=\d+"')
+            self.assertRegex(detail.text, r'src="/static/stv-logo-white\.png\?v=\d+"')
             self.assertNotRegex(detail.text, r'(?:src|href)="https?://[^"\s]+/static/')
             self.assertIn("SIP gateway, floor 2", detail.text)
             self.assertIn('class="device-web-link" href="http://192.0.2.42" '

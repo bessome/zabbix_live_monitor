@@ -17,6 +17,8 @@
 .activity-filter a{display:inline-flex;align-items:center;min-height:44px}
 .site-nav{display:flex;align-items:center;gap:5px}
 .device-nav{display:flex;flex:1;min-width:0;flex-wrap:wrap;gap:5px}
+.site-header .brand{display:flex;align-items:center;gap:12px}
+.site-header .brand img{flex:none;object-fit:contain}
 .site-header{position:relative;z-index:30}
 .site-header .logout-button{display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;padding:8px}
 .site-header .logout-button svg{display:block;width:22px;height:22px}
@@ -46,7 +48,8 @@ html[data-theme="dark"] .view-mode-options button[aria-pressed="true"]{backgroun
 @media (max-width:720px){
   body{font-size:16px}
   .site-header{padding:10px 12px;gap:8px;flex-wrap:wrap}
-  .site-header .brand{font-size:18px;min-width:0}
+  .site-header .brand{font-size:18px;min-width:0;flex:1;gap:8px;line-height:1.2}
+  .site-header .brand img{width:48px;height:32px}
   .site-header .user-badge{order:3;width:100%;font-size:12px;color:#c8d8e8}
   .site-header button{min-height:44px}
   .site-nav{flex-wrap:nowrap;gap:4px;padding:5px 10px;position:sticky;top:0;z-index:20}
