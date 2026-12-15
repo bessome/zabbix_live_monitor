@@ -119,7 +119,8 @@ const metricColumns = category === "Modems"
   ? [{key: "us", label: "US Level", path: ["modem_levels", "us"], min: 20, max: 52},
      {key: "ds", label: "DS Level", path: ["modem_levels", "ds"], min: -15, max: 18},
      {key: "ds_snr", label: "DS SNR", mobileLabel: "SNR", path: ["modem_levels", "ds_snr"], min: 30, minExclusive: true}]
-  : category === "TV_Amplifires" ? [amplifierOpticalColumn]
+  : category === "TV_Amplifires" ? [
+      {key: "edfa_membership", label: "EDFA", text: true, deviceField: true}, amplifierOpticalColumn]
   : category === "EDFA" ? [{key: "output", label: "Optical output level", mobileLabel: "OUT", path: ["edfa_levels", "output"]},
      {key: "input", label: "Optical input level", mobileLabel: "IN", path: ["edfa_levels", "input"]}]
   : category === "UPSs" ? [{key: "load", label: "Output Load L1", mobileLabel: "Load L1", path: ["ups_levels", "load"]},
@@ -441,6 +442,7 @@ function updateRowSummary(row, device, summary, displayColumns = metricColumns) 
     row.nameLink.textContent = deviceNameText(device, summary);
   const states = [];
   for (const column of displayColumns) {
+    if (column.deviceField) continue;
     const {cell, value} = row.metricCells.get(column.key);
     value.className = "device-description";
     value.removeAttribute("title");
@@ -523,6 +525,11 @@ function deviceRow(device, inTree = false) {
     metricCell.dataset.label = column.label;
     metricCell.dataset.mobileLabel = column.mobileLabel || (column.key === "us" ? "US" : column.key === "ds" ? "DS" : column.label);
     const value = document.createElement("span");
+    if (column.deviceField) {
+      metricCell.dataset.metricState = "text";
+      value.className = "device-description";
+      value.textContent = device[column.key] || "—";
+    }
     metricCell.appendChild(value);
     tr.metricCells.set(column.key, {cell: metricCell, value});
     tr.appendChild(metricCell);
@@ -595,6 +602,7 @@ function sortedBranchDevices(devices, spec) {
       : summaryCache.get(String(device.id))?.summary || device;
     const column = metricColumns.find(column => column.key === (key === "level" ? "optical" : key));
     if (!column) return null;
+    if (column.deviceField) return device[column.key] || null;
     const metric = listColumnValue(summary, column);
     if (column.text) return metric || null;
     const raw = metric?.raw_value ?? metric?.value;

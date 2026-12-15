@@ -62,6 +62,10 @@ def _is_edfa_group(name):
     return prefix.casefold() + "/" == GROUP_PREFIX.casefold() and bool(GROUP_NAME.fullmatch(suffix))
 
 
+def amplifier_edfa_names(groups):
+    return sorted({name.rsplit("/", 1)[-1] for name in groups if _is_edfa_group(name)}, key=str.casefold)
+
+
 def topology_group_name(node):
     site = re.sub(r"[^a-z0-9]+", "_", normalize_device_search(node["site"])).strip("_")
     number = node.get("number")

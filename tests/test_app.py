@@ -1671,6 +1671,23 @@ class AppTests(unittest.TestCase):
             self.assertEqual(read_levels.call_count, 4)
             self.assertEqual(descriptions.call_count, 4)
 
+    def test_amplifier_edfa_membership_in_list_and_tree(self):
+        self.login()
+        hosts = [
+            {"id": "42", "name": "Loo Kuusiku 1", "address": "192.0.2.42",
+             "groups": ["Maardu/vlan75-maardu-loo-amplifyers", "Tallinn/amplifiers/EDFA_Nelgi_31",
+                        "Tallinn/amplifiers/EDFA_Mahtra_9"]},
+            {"id": "43", "name": "Loo Kuusiku 3", "address": "192.0.2.43",
+             "groups": ["Other/EDFA_Test", "Discovered hosts"]},
+        ]
+        with (patch("routes_devices.host_rows", return_value=hosts),
+              patch("routes_devices.amplifier_list_optical_levels", return_value={}),
+              patch("routes_devices.device_descriptions", return_value={})):
+            for view in ("list", "tree"):
+                devices = self.client.get(f"/api/devices/TV_Amplifires?view={view}").json()["devices"]
+                self.assertEqual([device["edfa_membership"] for device in devices],
+                                 ["EDFA_Mahtra_9, EDFA_Nelgi_31", ""])
+
     def test_amplifier_sorting_uses_raw_levels_before_pagination(self):
         self.login()
         devices = [{"id": str(i), "name": f"Amplifier {i:02}", "technical_name": f"amp-{i}",

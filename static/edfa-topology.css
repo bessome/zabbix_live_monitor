@@ -94,10 +94,21 @@ html[data-theme="dark"] #edfa-topology {
   position: fixed;
   top: 16px;
   right: max(8px, calc((100vw - 1200px) / 2));
-  z-index: 20;
+  z-index: 40; /* Above .site-header (30) and mobile navigation (20). */
   max-height: 65vh;
 }
-.topology-amplifiers-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.topology-amplifiers-heading {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  margin: -8px -10px 0;
+  padding: 8px 10px 0;
+  background: inherit;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
 .topology-amplifiers-heading h3 { margin: 0; font-size: 15px; }
 .topology-amplifiers-heading button { padding: 1px 5px; background: transparent; color: inherit; }
 #topology-amplifiers-status { margin: 6px 0 0; font-size: 13px; }

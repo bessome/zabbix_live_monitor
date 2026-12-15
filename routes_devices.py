@@ -415,6 +415,8 @@ async def devices_api(request: Request, category: str, q: str = "",
                            key=lambda row: values[row["id"]], reverse=sort_dir == "desc")
                     + [row for row in rows if row["id"] not in values])
     if category == "TV_Amplifires":
+        for row in rows:
+            row["edfa_membership"] = ", ".join(edfa_service_groups.amplifier_edfa_names(row.get("groups", [])))
         rows = sorted(rows, key=lambda row: (normalize_device_search(row["name"]), row["id"]),
                       reverse=sort_by == "name" and sort_dir == "desc")
         if sort_by == "level":

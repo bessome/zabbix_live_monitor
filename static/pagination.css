@@ -18,6 +18,7 @@ html[data-theme="dark"] .device-view-options{border-color:#536374}html[data-them
 .device-metric-table{table-layout:fixed;border-collapse:separate;border-spacing:0 2px}
 .device-metric-table .device-metric-heading{width:140px}
 .device-metric-table .device-text-heading{width:44%}
+#device-list[data-category="TV_Amplifires"] .device-text-heading{width:23%}
 .device-metric-table td{padding:7px 12px;vertical-align:middle}
 .device-metric-table .device-description{display:block;max-width:none;white-space:normal;overflow-wrap:anywhere;overflow:visible;color:inherit;font-size:14px;line-height:1.35}
 .device-metric-table .device-metric-cell:not(.device-text-cell){font-weight:600}
@@ -44,6 +45,8 @@ html[data-theme="dark"] .device-metric-table td a{color:inherit}
 @media(max-width:720px){
   .device-metric-table tbody tr{display:grid;grid-template-columns:repeat(var(--metric-columns,1),minmax(0,1fr));gap:4px}
   .device-metric-table tbody td:first-child,.device-metric-table td.device-text-cell{grid-column:1/-1}
+  #device-list[data-category="TV_Amplifires"] td.device-text-cell{display:flex;gap:8px;justify-content:space-between}
+  #device-list[data-category="TV_Amplifires"] td.device-text-cell::before{content:attr(data-label)}
   .device-metric-table td.device-metric-cell:not(.device-text-cell){display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;width:auto;padding:5px 4px;font-size:12px;white-space:nowrap}
   .device-metric-table td.device-metric-cell:not(.device-text-cell)::before{content:attr(data-mobile-label);font-size:12px}
   .device-metric-table .device-metric-cell:not(.device-text-cell) .device-description{font-size:12px;white-space:nowrap;overflow-wrap:normal}
