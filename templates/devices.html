@@ -14,7 +14,7 @@
 </div>
 <p id="status" aria-live="polite"></p>
 <div class="list-monitor-controls"><span id="list-monitor-status" role="status">Выберите до 5 устройств · Пинг: 1 с · Показатели: 5 с</span><button id="list-monitor-clear" type="button" hidden>Остановить опрос</button><label id="monitored-only-label" class="monitored-only-label" hidden><input id="monitored-only" type="checkbox">Опрашиваемые</label></div>
-{% if category == 'TV_Amplifires' and current_user.role == 'admin' %}
+{% if category == 'TV_Amplifires' %}
 <div id="edfa-bulk-controls" class="list-monitor-controls" hidden>
   <button id="edfa-bulk-toggle" type="button" aria-pressed="false">Выбрать для EDFA</button>
   <span id="edfa-bulk-count" role="status" hidden></span>

@@ -6,7 +6,7 @@ import os
 import secrets
 import sqlite3
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException
@@ -85,6 +85,23 @@ def init_db():
                 source TEXT NOT NULL,
                 outcome TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS operation_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                occurred_at INTEGER NOT NULL,
+                username TEXT NOT NULL,
+                event TEXT NOT NULL,
+                section TEXT NOT NULL,
+                outcome TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS operation_expiry ON operation_log(occurred_at);
+            CREATE VIEW IF NOT EXISTS journal_entries AS
+                SELECT id, occurred_at, username, event, section, '' AS outcome FROM activity_log
+                UNION ALL
+                SELECT id, occurred_at, username, event, section, outcome FROM operation_log
+                UNION ALL
+                SELECT id, occurred_at, username, 'reboot',
+                       device || ' · ' || address || ':' || port || ' · ' || source, outcome
+                FROM modem_reboot_log;
             CREATE TABLE IF NOT EXISTS favorites (
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 host_id TEXT NOT NULL,
@@ -137,8 +154,30 @@ def purge_expired_activity(con):
     ).fetchone()
     days = int(row["value"]) if row else DEFAULT_ACTIVITY_RETENTION_DAYS
     if days:
-        con.execute("DELETE FROM activity_log WHERE occurred_at < ?",
-                    (int(time.time()) - days * 86400,))
+        cutoff = int(time.time()) - days * 86400
+        con.execute("DELETE FROM activity_log WHERE occurred_at < ?", (cutoff,))
+        con.execute("DELETE FROM operation_log WHERE occurred_at < ?", (cutoff,))
+
+
+@contextmanager
+def logged_operation(user, event, section):
+    # Commit before the remote call, without holding a lock during network I/O.
+    with closing(connect()) as con:
+        log_id = con.execute(
+            "INSERT INTO operation_log(occurred_at,username,event,section,outcome) VALUES (?,?,?,?,?)",
+            (int(time.time()), user["username"], event, section, "pending")).lastrowid
+        con.commit()
+    outcome = "unknown"
+    try:
+        yield
+        outcome = "completed"
+    except Exception:
+        outcome = "failed"
+        raise
+    finally:
+        with closing(connect()) as con:
+            con.execute("UPDATE operation_log SET outcome=? WHERE id=?", (outcome, log_id))
+            con.commit()
 
 
 def begin_modem_reboot(user, device, address, port, source):

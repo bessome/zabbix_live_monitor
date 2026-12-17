@@ -12,11 +12,11 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 import edfa_service_groups
 from app_config import device_display_name
-from app_storage import (cmts_for, cmts_list, favorite_devices_for, favorite_ids_for,
+from app_storage import (cmts_for, cmts_list, favorite_devices_for, favorite_ids_for, logged_operation,
                          recent_devices_for, record_recent_device, remove_favorite,
                          save_favorite, setting, snmp_community_for,
                          snmp_write_community_for)
-from app_web import add_message, checked_form, render, require_admin, require_user
+from app_web import add_message, checked_form, render, require_user
 from cable_test import CableTestBusy, run_cable_test
 from edfa_topology import (LAYOUT_COORDINATE_LIMIT, ROUTE_POINT_LIMIT, load_layout, load_topology,
                            match_devices, save_layout)
@@ -439,7 +439,7 @@ async def devices_api(request: Request, category: str, q: str = "",
     total = len(rows)
     if view == "tree":
         favorite_ids = favorite_ids_for(user["id"])
-        if category == "TV_Amplifires" and user["role"] == "admin":
+        if category == "TV_Amplifires":
             rows = [{**row, "edfa_editable": edfa_service_groups.is_edfa_amplifier(
                 row["name"], row.get("groups", [])) and bool(edfa_service_groups.host_buildings(
                     row["name"], row.get("technical_name", "")))} for row in rows]
@@ -562,7 +562,7 @@ async def device_detail(request: Request, category: str, host_id: str):
 
 @router.get("/devices/TV_Amplifires/{host_id}/edfa")
 def amplifier_edfa_page(request: Request, host_id: str):
-    require_admin(request)
+    require_user(request)
     try:
         options = edfa_service_groups.assignment_options(host_id)
     except LookupError as exc:
@@ -582,7 +582,7 @@ def _bulk_edfa_host_ids(request):
 
 @router.get("/devices/TV_Amplifires/edfa/bulk")
 def bulk_amplifier_edfa_page(request: Request):
-    require_admin(request)
+    require_user(request)
     try:
         options = edfa_service_groups.bulk_assignment_options(_bulk_edfa_host_ids(request))
     except LookupError as exc:
@@ -594,12 +594,12 @@ def bulk_amplifier_edfa_page(request: Request):
 
 @router.post("/devices/TV_Amplifires/edfa/bulk")
 async def update_bulk_amplifier_edfa(request: Request):
-    require_admin(request)
+    user = require_user(request)
     form = await checked_form(request)
     addresses = {host_id: str(form.get(f"address_{host_id}", ""))
                  for host_id in _bulk_edfa_host_ids(request)}
     try:
-        count = await asyncio.to_thread(edfa_service_groups.assign_addresses, addresses,
+        count = await asyncio.to_thread(edfa_service_groups.assign_addresses, user, addresses,
                                         str(form.get("group_id", "")))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
@@ -614,12 +614,12 @@ async def update_bulk_amplifier_edfa(request: Request):
 
 @router.post("/devices/TV_Amplifires/{host_id}/edfa")
 async def update_amplifier_edfa(request: Request, host_id: str):
-    require_admin(request)
+    user = require_user(request)
     form = await checked_form(request)
     address = str(form.get("address", ""))
     group_id = str(form.get("group_id", ""))
     try:
-        count = await asyncio.to_thread(edfa_service_groups.assign_address, host_id, address, group_id)
+        count = await asyncio.to_thread(edfa_service_groups.assign_addresses, user, {host_id: address}, group_id)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except (ValueError, RuntimeError) as exc:
@@ -830,9 +830,12 @@ async def switch_cable_test(request: Request, category: str, host_id: str, if_in
                          if port["index"] == if_index), None)
         if selected is None:
             raise HTTPException(404)
-        result = await run_cable_test(host_id, device["snmp_address"],
-                                      device["snmp_port"], read_community,
-                                      write_community, selected["name"])
+        target = (f"{device.get('name') or host_id} (ID {host_id}, {device['snmp_address']}) · "
+                  f"порт {selected['name']} (ifIndex {if_index})")
+        with logged_operation(user, "cable_test", target):
+            result = await run_cable_test(host_id, device["snmp_address"],
+                                          device["snmp_port"], read_community,
+                                          write_community, selected["name"])
     except CableTestBusy:
         return JSONResponse({"error": "На этом коммутаторе уже идёт тест кабеля."},
                             status_code=409)

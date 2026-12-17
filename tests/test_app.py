@@ -595,7 +595,11 @@ class AppTests(unittest.TestCase):
 
         page = "/devices/TV_Amplifires/101/edfa"
         self.assertEqual(self.client.get(page, follow_redirects=False).status_code, 303)
-        self.login()
+        with closing(self.storage.connect()) as con:
+            con.execute("INSERT INTO users(username,password_hash,role) VALUES (?,?,?)",
+                        ("EdfaReader", self.storage.hash_password("edfa-password"), "read"))
+            con.commit()
+        self.login("EdfaReader", "edfa-password")
         groups = [
             {"groupid": "42", "name": "Tallinn/amplifiers/EDFA_Mahtra_9"},
             {"groupid": "43", "name": "Tallinn/amplifiers/EDFA_NELGI_31"},
@@ -625,8 +629,6 @@ class AppTests(unittest.TestCase):
             self.assertNotIn('value="50"', options.text)
             form = {"csrf_token": self.token(page), "address": "Mahtra 14", "group_id": "43"}
             self.assertEqual(self.client.post(page, data={"address": "Mahtra 14"}).status_code, 400)
-            with patch("routes_devices.require_admin", side_effect=self.devices.HTTPException(403)):
-                self.assertEqual(self.client.post(page, data=form).status_code, 403)
             api.reset_mock()
             invalid = self.client.post(page, data={**form, "group_id": "50"}, follow_redirects=False)
             self.assertEqual(invalid.headers["location"], page)
@@ -652,10 +654,22 @@ class AppTests(unittest.TestCase):
             result = self.client.get("/api/devices/TV_Amplifires?view=tree").json()["devices"]
             self.assertEqual([device["edfa_editable"] for device in result], [True, False])
 
+        self.assertEqual(self.client.get("/settings/activity").status_code, 403)
+        self.client.post("/logout", data={"csrf_token": self.token("/profile")})
+        self.login()
+        journal = self.client.get("/settings/activity?username=EdfaReader&action=edfa").text
+        self.assertIn("Tallinn_Mahtra_14 (ID 101) · EDFA_Mahtra_9 → EDFA_NELGI_31", journal)
+        self.assertIn("Tallinn_Mahtra_14_2pod (ID 102) · — → EDFA_NELGI_31", journal)
+        self.assertNotIn("Tallinn_Mahtra_140", journal)
+
     def test_bulk_edfa_assignment_validates_all_addresses_and_moves_memberships(self):
         import edfa_service_groups
 
-        self.login()
+        with closing(self.storage.connect()) as con:
+            con.execute("INSERT INTO users(username,password_hash,role) VALUES (?,?,?)",
+                        ("BulkReader", self.storage.hash_password("bulk-password"), "read"))
+            con.commit()
+        self.login("BulkReader", "bulk-password")
         page = "/devices/TV_Amplifires/edfa/bulk?id=101&id=103"
         collection = "/devices/TV_Amplifires"
         group = {"groupid": "43", "name": "Tallinn/amplifiers/EDFA_NELGI_31"}
@@ -701,6 +715,14 @@ class AppTests(unittest.TestCase):
             self.assertEqual(edfa_service_groups.load_map()["branches"], [
                 {"group": "EDFA_NELGI_31", "addresses": ["Mahtra 14", "Mahtra 140"]},
             ])
+
+        with closing(self.storage.connect()) as con:
+            records = con.execute("SELECT section, outcome FROM operation_log WHERE username='BulkReader'").fetchall()
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["outcome"], "completed")
+        self.assertIn("Tallinn_Mahtra_14_2pod", records[0]["section"])
+        self.assertIn(vlan["name"], records[0]["section"])
+        self.assertNotIn("Tallinn_Mahtra_141", records[0]["section"])
 
     def test_device_search_folds_latin_diacritics(self):
         normalize = self.zabbix.normalize_device_search
@@ -1836,6 +1858,10 @@ class AppTests(unittest.TestCase):
             self.assertEqual([row["username"] for row in logs], ["Admin", "Admin"])
             self.assertEqual([row["outcome"] for row in logs], ["accepted", "accepted"])
             self.assertEqual([row["address"] for row in logs], ["192.0.2.43", "192.0.2.42"])
+            activity = self.client.get("/settings/activity?action=reboot&username=Admin").text
+            self.assertIn("192.0.2.43:161", activity)
+            self.assertIn("192.0.2.42:1161", activity)
+            self.assertNotIn("reset-test-secret", activity)
             journal = self.client.get("/settings/modem-reboots")
             self.assertEqual(journal.status_code, 200)
             self.assertIn("Команда подтверждена", journal.text)
@@ -2172,13 +2198,25 @@ class AppTests(unittest.TestCase):
             self.assertEqual(self.client.post(
                 path.replace("/8/", "/9/"),
                 data={"csrf_token": token}).status_code, 404)
-            with patch("routes_devices.require_user", return_value={"role": "execute"}):
+            with patch("routes_devices.require_user", return_value={"role": "execute", "username": "CableOp"}):
                 response = self.client.post(path, data={"csrf_token": token})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()["pairs"][0]["length"], "66 m")
+            journal = self.client.get("/settings/activity?action=cable_test&username=CableOp").text
+            self.assertIn("192.0.2.42", journal)
+            self.assertIn("Gi1/0/8 (ifIndex 8)", journal)
+            self.assertIn("Выполнено", journal)
+            self.assertNotIn("private", journal)
             self.assertEqual(test.await_args.args,
                              ("42", "192.0.2.42", "161", "public", "private",
                               "Gi1/0/8"))
+
+            test.side_effect = RuntimeError("private")
+            self.assertEqual(self.client.post(path, data={"csrf_token": token}).status_code, 503)
+            failed = self.client.get("/settings/activity?action=cable_test&username=Admin").text
+            self.assertIn("Ошибка", failed)
+            self.assertIn("Gi1/0/8", failed)
+            self.assertNotIn("private", failed)
 
     def test_switch_port_filter_is_admin_setting(self):
         self.login()

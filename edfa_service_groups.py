@@ -6,7 +6,7 @@ from collections import defaultdict
 from contextlib import closing
 from threading import RLock
 
-from app_storage import connect, setting
+from app_storage import connect, logged_operation, setting
 from zabbix_service import category_filter, normalize_device_search, zabbix_call
 
 SETTING_KEY = "edfa_service_addresses"
@@ -333,10 +333,6 @@ def _move_catalog_address(data, address, group_name):
     return keys
 
 
-def assign_address(host_id, address, group_id):
-    return assign_addresses({host_id: address}, group_id)
-
-
 def bulk_assignment_options(host_ids):
     hosts = {str(host["hostid"]): host for host in _edfa_hosts()}
     data = load_map() or {"branches": []}
@@ -349,7 +345,7 @@ def bulk_assignment_options(host_ids):
     }
 
 
-def assign_addresses(addresses, group_id):
+def assign_addresses(user, addresses, group_id):
     with _catalog_lock:
         hosts = _edfa_hosts()
         hosts_by_id = {str(host["hostid"]): host for host in hosts}
@@ -375,15 +371,16 @@ def assign_addresses(addresses, group_id):
                       if branch["group"].casefold() != group_name.casefold() for key in spellings}
         additions = []
         removals = defaultdict(list)
-        count = 0
+        changes = []
         for row in hosts:
             row_keys = host_buildings(row["name"], row["host"])
             if not row_keys & keys:
                 continue
             if row_keys & other_keys:
                 raise ValueError(f"У хоста «{row['name']}» есть другой адрес, закреплённый за другой EDFA.")
-            count += 1
             host_key = str(row["hostid"])
+            previous = amplifier_edfa_names(group["name"] for group in row["hostgroups"])
+            change = f"{row['name']} (ID {host_key}) · {', '.join(previous) or '—'} → {group_name}"
             current = {str(group["groupid"]) for group in row["hostgroups"] if _is_edfa_group(group["name"])}
             if group_id not in current:
                 additions.append({"hostid": host_key})
@@ -392,9 +389,13 @@ def assign_addresses(addresses, group_id):
             for group in row["hostgroups"]:
                 if _is_amplifier_vlan_group(group["name"]):
                     removals[str(group["groupid"])].append(host_key)
-        if additions:
-            zabbix_call("hostgroup.massadd", {"groups": [{"groupid": group_id}], "hosts": additions}, timeout=20)
-        for old_id, members in removals.items():
-            zabbix_call("hostgroup.massremove", {"groupids": [old_id], "hostids": members}, timeout=20)
-        save_map(data)
-        return count
+                    change += f" · выход из {group['name']}"
+            changes.append(change)
+        details = ", ".join(dict.fromkeys(addresses.values())) + "\n" + "\n".join(changes)
+        with logged_operation(user, "edfa", details):
+            if additions:
+                zabbix_call("hostgroup.massadd", {"groups": [{"groupid": group_id}], "hosts": additions}, timeout=20)
+            for old_id, members in removals.items():
+                zabbix_call("hostgroup.massremove", {"groupids": [old_id], "hostids": members}, timeout=20)
+            save_map(data)
+        return len(changes)

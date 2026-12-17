@@ -434,27 +434,36 @@ def modem_reboots_page(request: Request, page: int = 1):
 
 
 @router.get("/settings/activity")
-def activity_page(request: Request, page: int = 1, username: str = ""):
+def activity_page(request: Request, page: int = 1, username: str = "", action: str = ""):
     require_admin(request)
     page = max(1, page)
     username = username.strip()[:80]
-    where = "WHERE instr(lower(username), lower(?)) > 0" if username else ""
-    params = (username,) if username else ()
+    actions = {"edfa": "Назначение EDFA", "reboot": "Перезагрузка модема", "cable_test": "Тест порта"}
+    if action and action not in actions:
+        raise HTTPException(422, "Неизвестное действие")
+    filters, params = [], []
+    if username:
+        filters.append("instr(lower(username), lower(?)) > 0")
+        params.append(username)
+    if action:
+        filters.append("event = ?")
+        params.append(action)
+    where = "WHERE " + " AND ".join(filters) if filters else ""
     with closing(connect()) as con:
         purge_expired_activity(con)
         con.commit()
-        total = con.execute("SELECT COUNT(*) FROM activity_log " + where, params).fetchone()[0]
+        total = con.execute("SELECT COUNT(*) FROM journal_entries " + where, params).fetchone()[0]
         pages = max(1, (total + 199) // 200)
         page = min(page, pages)
         rows = con.execute(
-            "SELECT occurred_at,username,event,section,path FROM activity_log "
-            + where + " ORDER BY id DESC LIMIT 200 OFFSET ?",
+            "SELECT occurred_at,username,event,section,outcome FROM journal_entries "
+            + where + " ORDER BY occurred_at DESC, id DESC, event LIMIT 200 OFFSET ?",
             (*params, (page - 1) * 200)
         ).fetchall()
     events = [{**dict(row), "occurred_local": format_display_timestamp(row["occurred_at"])}
               for row in rows]
     return render(request, "activity.html", events=events, page=page,
-                  pages=pages, total=total, username_filter=username)
+                  pages=pages, total=total, username_filter=username, actions=actions, action=action)
 
 
 @router.post("/settings/users")
