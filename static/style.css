@@ -4,5 +4,7 @@
 .registration-link:focus-visible{outline:3px solid #1662a0;outline-offset:3px}
 .catalog-json-editor{display:block;width:100%;margin:0 0 12px;padding:12px;resize:vertical;border:1px solid #8797a8;border-radius:5px;background:Field;color:FieldText;font:14px/1.5 ui-monospace,Consolas,monospace;tab-size:2}
 .catalog-json-upload{margin-top:16px}
+.via-pon{color:#7636a8;white-space:nowrap}
+html[data-theme="dark"] .via-pon{color:#dcabff}
 .catalog-json-upload summary{cursor:pointer}
 .catalog-json-upload form{margin-top:12px}

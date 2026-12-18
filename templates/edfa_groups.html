@@ -33,9 +33,10 @@
         <summary>{{ branch.group }} · к добавлению {{ branch.add|length }}{% if branch.remove_vlan %} · выход из VLAN-групп {{ branch.remove_vlan|length }}{% endif %}{% if branch.create %} · новая группа{% endif %}</summary>
         <ul>
           {% for address, hosts in branch.addresses.items() %}
-            <li>{{ address }}{% if hosts %}
+            {% set via_pon = address.endswith(' (via_pon)') %}
+            <li>{% if via_pon %}{{ address.removesuffix(' (via_pon)') }} <span class="via-pon">(via_pon)</span>{% else %}{{ address }}{% endif %}{% if hosts %}
               <ul>{% for host in hosts %}<li>{{ host.name }}{% if host.assigned %} · уже в группе{% endif %}</li>{% endfor %}</ul>
-            {% else %} · нет совпадения{% endif %}</li>
+            {% elif not via_pon %} · нет совпадения{% endif %}</li>
           {% endfor %}
         </ul>
       </details>

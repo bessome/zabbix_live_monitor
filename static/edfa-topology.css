@@ -118,7 +118,7 @@ html[data-theme="dark"] #edfa-topology {
 .topology-amplifiers-table th button { background: transparent; color: inherit; padding: 0; font-size: inherit; }
 .topology-amplifiers-table td { padding: 3px 5px; }
 .topology-amplifiers-table td:first-child { overflow-wrap: anywhere; }
-.topology-amplifiers-table td:last-child { text-align: right; white-space: nowrap; border-radius: 3px; }
+.topology-amplifiers-table td:last-child:not(:only-child) { text-align: right; white-space: nowrap; border-radius: 3px; }
 #topology-amplifiers tbody tr { display: table-row; }
 #topology-amplifiers td.device-metric-cell:not(.device-text-cell) { display: table-cell; padding: 3px 5px; }
 #topology-amplifiers td.device-metric-cell::before { content: none; }

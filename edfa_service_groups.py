@@ -10,6 +10,7 @@ from app_storage import connect, logged_operation, setting
 from zabbix_service import category_filter, normalize_device_search, zabbix_call
 
 SETTING_KEY = "edfa_service_addresses"
+VIA_PON = " (via_pon)"
 GROUP_PREFIX = "Tallinn/amplifiers/"
 MAX_UPLOAD_BYTES = 256 * 1024
 GROUP_NAME = re.compile(r"EDFA_[a-z0-9]+(?:_[a-z0-9]+)*", re.I | re.ASCII)
@@ -21,6 +22,8 @@ _catalog_lock = RLock()
 
 
 def building_key(value, exact=False):
+    if exact:
+        value = value.removesuffix(VIA_PON)
     normalized = normalize_device_search(value.replace(".", " "))
     match = BUILDING.match(normalized)
     if not match or (exact and match.end() != len(normalized)):
@@ -164,6 +167,25 @@ def _addresses(data):
         for address in branch["addresses"]:
             spellings = (address, *branch.get("aliases", {}).get(address, []))
             yield branch, address, spellings, {building_key(value, exact=True) for value in spellings}
+
+
+def via_pon_addresses(group, catalogue):
+    data = load_map()
+    if not data:
+        return []
+    branch = next((branch for branch in data["branches"]
+                   if (GROUP_PREFIX + branch["group"]).casefold() == group.casefold()), None)
+    if not branch:
+        return []
+    marked = [(address.removesuffix(VIA_PON), keys)
+              for _, address, _, keys in _addresses({"branches": [branch]})
+              if address.endswith(VIA_PON)]
+    if not marked:
+        return []
+    active = set()
+    for row in catalogue:
+        active.update(host_buildings(row["name"].replace("#", ""), row.get("technical_name") or ""))
+    return [address for address, keys in marked if keys.isdisjoint(active)]
 
 
 def make_plan(data, hosts, groups):

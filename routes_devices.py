@@ -278,6 +278,7 @@ async def edfa_downstream_amplifiers(request: Request, node_id: str):
             raise HTTPException(404)
         group = edfa_service_groups.topology_group_name(node).casefold()
         catalogue = await asyncio.to_thread(host_rows, "TV_Amplifires")
+        via_pon = await asyncio.to_thread(edfa_service_groups.via_pon_addresses, group, catalogue)
     except (OSError, ValueError, RuntimeError) as exc:
         return JSONResponse({"error": str(exc)}, status_code=503)
     hosts = [row for row in catalogue if any(name.casefold() == group for name in row.get("groups", []))]
@@ -293,6 +294,7 @@ async def edfa_downstream_amplifiers(request: Request, node_id: str):
             name = re.sub(r"\s+(?:-\s*)?" + re.escape(address) + r"\s*$", "", name)
         label = " ".join(name.replace("_", " ").split()) or row["name"]
         amplifiers.append({"id": row["id"], "name": label, "optical_level": readings.get(row["id"])})
+    amplifiers.extend({"name": address, "via_pon": True} for address in via_pon)
     return JSONResponse({"amplifiers": amplifiers}, headers={"Cache-Control": "no-store"})
 
 

@@ -375,6 +375,29 @@ class AppTests(unittest.TestCase):
             self.assertEqual(self.client.get(path.replace("nelgi31", "vilde92")).json(), {"amplifiers": []})
             self.assertEqual(api.call_count, 1)
 
+    def test_edfa_via_pon_addresses_are_visible_only_without_an_amplifier(self):
+        import edfa_service_groups as edfa
+
+        self.login()
+        group = "EDFA_NELGI_31"
+        path = "/api/devices/EDFA/topology/nelgi31/amplifiers"
+        address = "Sõle 37 (via_pon)"
+        data = edfa.parse_map(json.dumps({"version": 1, "branches": [
+            {"group": group, "addresses": [address, "Nelgi 32"]},
+        ]}))
+        host = {"hostid": "42", "name": "Tallinn_Sole_37", "host": "192.0.2.1", "hostgroups": []}
+        with (patch.object(edfa, "load_map", return_value=data),
+              patch.object(self.devices, "host_rows", return_value=[]) as rows,
+              patch.object(self.devices, "amplifier_list_optical_levels") as readings):
+            self.assertEqual(self.client.get(path).json()["amplifiers"], [{"name": "Sõle 37", "via_pon": True}])
+            rows.return_value = [{"name": host["name"], "id": "42", "groups": []}]
+            self.assertEqual(self.client.get(path).json()["amplifiers"], [])
+            readings.assert_not_called()
+        self.assertEqual(edfa.make_plan(data, [host], set())["branches"][0]["add"], ["42"])
+        self.assertEqual(edfa._address_choices(host, data), [address])
+        edfa._move_catalog_address(data, address, "EDFA_Kari_1_3")
+        self.assertEqual(data["branches"][-1]["addresses"], [address])
+
     def test_edfa_list_and_tree_link_hosts_to_topology_nodes(self):
         self.login()
         names = ["EDFA 1 - Koorti 18", "EDFA 1 - Koorti 18 backup",

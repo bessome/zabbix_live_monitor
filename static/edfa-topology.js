@@ -1188,6 +1188,16 @@ function createEdfaTopology(section, {columns, amplifierOpticalColumn, updateRow
     const rows = sorted.map(device => {
       const row = document.createElement("tr");
       const address = document.createElement("td");
+      if (device.via_pon) {
+        address.colSpan = 2;
+        const marker = document.createElement("span");
+        marker.className = "via-pon";
+        marker.textContent = "(via_pon)";
+        marker.title = "TV и PON по одному волокну без ТВ-усилителя в доме";
+        address.append(device.name + " ", marker);
+        row.append(address);
+        return row;
+      }
       const link = document.createElement("a");
       link.href = "/devices/TV_Amplifires/" + encodeURIComponent(device.id);
       link.textContent = device.name;
